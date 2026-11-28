@@ -29,39 +29,43 @@ public class ExpressionTreePrinter {
         );
     }
 
-    public void printTermGroups(List<CommutativeTransformer.TermGroup> groups, ExpressionNode input, boolean sorted) {
+    public void printTermGroups(List<CommutativeTransformer.TermGroup> groups, ExpressionNode input) {
+        printColumns(List.of(buildTermColumn(groups, input, false), buildTermColumn(groups, input, true)));
+    }
+
+    private List<String> buildTermColumn(List<CommutativeTransformer.TermGroup> groups, ExpressionNode input, boolean sorted) {
+        String title = sorted ? "Сортування за спаданням ваги:" : "Виділення термів і визначення ваг:";
+        List<String> column = new ArrayList<>();
+        column.add(color(title, TITLE_COLOR));
+        column.add("");
+
         if (groups.isEmpty()) {
-            printTerm(1, input.toInfixString(), input.getOperationCount());
-            return;
+            column.add(formatTerm(1, input.toInfixString(), input.getOperationCount()));
+            return column;
         }
 
         for (int i = 0; i < groups.size(); i++) {
-            printTermGroup(i + 1, groups.get(i), sorted);
+            CommutativeTransformer.TermGroup group = groups.get(i);
+            column.add(color("  Група " + (i + 1), TITLE_COLOR));
+            column.add(sorted ? "" : color("    Вираз: " + group.expression(), SEPARATOR_COLOR));
+
+            List<CommutativeTransformer.Term> terms = sorted ? group.sortedTerms() : group.terms();
+            for (CommutativeTransformer.Term term : terms) {
+                int termNumber = group.terms().indexOf(term) + 1;
+                column.add(formatTerm(termNumber, term.expression(), term.weight()));
+            }
+
+            column.add("");
         }
+
+        return column;
     }
 
-    private void printTermGroup(int groupNumber, CommutativeTransformer.TermGroup group, boolean sorted) {
-        System.out.println(color("  Група " + groupNumber, TITLE_COLOR));
-
-        if (!sorted) {
-            System.out.println(color("    Вираз: " + group.expression(), SEPARATOR_COLOR));
-        }
-
-        List<CommutativeTransformer.Term> terms = sorted ? group.sortedTerms() : group.terms();
-
-        for (CommutativeTransformer.Term term : terms) {
-            int termNumber = group.terms().indexOf(term) + 1;
-            printTerm(termNumber, term.expression(), term.weight());
-        }
-
-        System.out.println();
-    }
-
-    private void printTerm(int termNumber, String expression, int weight) {
+    private String formatTerm(int termNumber, String expression, int weight) {
         String label = "⟦ T" + termNumber + ": " + expression + " ⟧";
         String weightLabel = "вага: " + weight;
 
-        System.out.println("    " + color(label, TERM_COLOR) + "  " + color(weightLabel, AnsiFormat.YELLOW));
+        return "    " + color(label, TERM_COLOR) + "  " + color(weightLabel, AnsiFormat.YELLOW);
     }
 
     public void printSideBySide(List<String> titles, List<ExpressionNode> roots) {
