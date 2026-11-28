@@ -17,9 +17,9 @@ public class ExpressionParser {
     public ExpressionNode parse() {
         ExpressionNode root = parseExpression();
 
-        if (currentToken().getType() != TokenType.END) {
+        if (currentToken().type() != TokenType.END) {
             throw new IllegalArgumentException(
-                    "Неочікуваний токен '" + currentToken().getValue() + "' на позиції " + currentToken().getPosition()
+                    "Неочікуваний токен '" + currentToken().value() + "' на позиції " + currentToken().position()
             );
         }
 
@@ -34,9 +34,9 @@ public class ExpressionParser {
             ExpressionNode right = parseTerm();
 
             left = new ExpressionNode(
-                    operator.getType(),
-                    operator.getValue(),
-                    operator.getPosition(),
+                    operator.type(),
+                    operator.value(),
+                    operator.position(),
                     left,
                     right
             );
@@ -53,9 +53,9 @@ public class ExpressionParser {
             ExpressionNode right = parseUnary();
 
             left = new ExpressionNode(
-                    operator.getType(),
-                    operator.getValue(),
-                    operator.getPosition(),
+                    operator.type(),
+                    operator.value(),
+                    operator.position(),
                     left,
                     right
             );
@@ -69,7 +69,7 @@ public class ExpressionParser {
             Token operator = previousToken();
             ExpressionNode operand = parseUnary();
 
-            return new ExpressionNode(TokenType.MINUS, "unary-", operator.getPosition(), operand);
+            return new ExpressionNode(TokenType.MINUS, "unary-", operator.position(), operand);
         }
 
         return parsePrimary();
@@ -80,9 +80,9 @@ public class ExpressionParser {
             Token token = previousToken();
 
             return new ExpressionNode(
-                    token.getType(),
-                    token.getValue(),
-                    token.getPosition()
+                    token.type(),
+                    token.value(),
+                    token.position()
             );
         }
 
@@ -95,12 +95,12 @@ public class ExpressionParser {
         if (match(TokenType.FUNCTION)) {
             Token function = previousToken();
 
-            consume(TokenType.LEFT_PAREN, "Після функції '" + function.getValue() + "' очікувалася відкриваюча дужка '('.");
+            consume(TokenType.LEFT_PAREN, "Після функції '" + function.value() + "' очікувалася відкриваюча дужка '('.");
 
             ExpressionNode node = new ExpressionNode(
                     TokenType.FUNCTION,
-                    function.getValue(),
-                    function.getPosition()
+                    function.value(),
+                    function.position()
             );
 
             do {
@@ -112,11 +112,11 @@ public class ExpressionParser {
             return node;
         }
 
-        throw new IllegalArgumentException("Неочікуваний токен '" + currentToken().getValue() + "' на позиції " + currentToken().getPosition());
+        throw new IllegalArgumentException("Неочікуваний токен '" + currentToken().value() + "' на позиції " + currentToken().position());
     }
 
     private boolean match(TokenType type) {
-        if (currentToken().getType() != type) {
+        if (currentToken().type() != type) {
             return false;
         }
 
@@ -126,7 +126,7 @@ public class ExpressionParser {
 
     private void consume(TokenType type, String message) {
         if (!match(type)) {
-            throw new IllegalArgumentException(message + " Позиція: " + currentToken().getPosition());
+            throw new IllegalArgumentException(message + " Позиція: " + currentToken().position());
         }
     }
 

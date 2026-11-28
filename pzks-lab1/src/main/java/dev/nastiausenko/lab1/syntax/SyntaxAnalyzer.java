@@ -35,7 +35,7 @@ public class SyntaxAnalyzer {
         Token previousToken = null;
 
         for (Token token : tokens) {
-            TokenType tokenType = token.getType();
+            TokenType tokenType = token.type();
 
             if (tokenType == TokenType.END) {
                 handleEnd(token, state, previousToken, pendingFunction, contextStack, errors);
@@ -61,7 +61,7 @@ public class SyntaxAnalyzer {
             }
 
             if (tokenType == TokenType.FUNCTION) {
-                pendingFunction = token.getValue();
+                pendingFunction = token.value();
             }
 
             if (tokenType == TokenType.LEFT_PAREN) {
@@ -81,7 +81,7 @@ public class SyntaxAnalyzer {
                 if (state == State.EXPECT_FUNCTION_PAREN) {
                     errors.add(new SyntaxError(
                             "Після функції '" + pendingFunction + "' очікувалася відкриваюча дужка '('.",
-                            token.getPosition()
+                            token.position()
                     ));
                     pendingFunction = null;
                     state = State.EXPECT_OPERATOR;
@@ -165,22 +165,22 @@ public class SyntaxAnalyzer {
                            Deque<Context> contextStack, List<SyntaxError> errors) {
         if ((state == State.EXPECT_OPERAND || state == State.EXPECT_NEGATIVE_OPERAND) && previousToken != null) {
             errors.add(new SyntaxError(
-                    "Вираз закінчується " + previousToken.getType().getDescription() + " '" + previousToken.getValue() + "'.",
-                    token.getPosition()
+                    "Вираз закінчується " + previousToken.type().getDescription() + " '" + previousToken.value() + "'.",
+                    token.position()
             ));
         }
 
         if (state == State.EXPECT_FUNCTION_PAREN) {
             errors.add(new SyntaxError(
                     "Після функції '" + pendingFunction + "' очікувалася відкриваюча дужка '('.",
-                    token.getPosition()
+                    token.position()
             ));
         }
 
         if (!contextStack.isEmpty()) {
             errors.add(new SyntaxError(
                     "Не вистачає " + contextStack.size() + " закриваючої дужки.",
-                    token.getPosition()
+                    token.position()
             ));
         }
     }
@@ -188,7 +188,7 @@ public class SyntaxAnalyzer {
     private boolean handleComma(Token token, State state, Deque<Context> contextStack, List<SyntaxError> errors) {
         if (contextStack.isEmpty()) {
             errors.add(new SyntaxError("Кома не може використовуватися поза функцією.",
-                    token.getPosition()
+                    token.position()
             ));
             return false;
         }
@@ -198,7 +198,7 @@ public class SyntaxAnalyzer {
 
         if (functionName == null) {
             errors.add(new SyntaxError("Кома не може використовуватися поза функцією.",
-                    token.getPosition()
+                    token.position()
             ));
             return false;
         }
@@ -207,7 +207,7 @@ public class SyntaxAnalyzer {
 
         if (!supportsMultipleArguments) {
             errors.add(new SyntaxError("Функція '" + functionName + "' повинна мати лише один аргумент.",
-                    token.getPosition()
+                    token.position()
             ));
 
             return false;
@@ -215,7 +215,7 @@ public class SyntaxAnalyzer {
 
         if (state != State.EXPECT_OPERATOR) {
             errors.add(new SyntaxError("Перед комою повинен бути аргумент функції.",
-                    token.getPosition()
+                    token.position()
             ));
             return false;
         }
@@ -223,7 +223,7 @@ public class SyntaxAnalyzer {
         if (context.getArgumentCount() >= 2) {
             errors.add(new SyntaxError(
                     "Функція '" + functionName + "' не може мати більше 2 аргументів.",
-                    token.getPosition()
+                    token.position()
             ));
             context.setTooManyArguments();
             return false;
@@ -237,7 +237,7 @@ public class SyntaxAnalyzer {
         if (contextStack.isEmpty()) {
             errors.add(new SyntaxError(
                     "Закриваюча дужка ')' не має відповідної відкриваючої дужки.",
-                    token.getPosition()
+                    token.position()
             ));
             return state;
         }
@@ -253,13 +253,13 @@ public class SyntaxAnalyzer {
 
             if (state == State.EXPECT_NEGATIVE_OPERAND) {
                 message = "Перед закриваючою дужкою ')' після '-' повинен бути операнд.";
-            } else if (previousToken != null && previousToken.getType() == TokenType.LEFT_PAREN) {
+            } else if (previousToken != null && previousToken.type() == TokenType.LEFT_PAREN) {
                 message = "Порожні дужки '()' не допускаються.";
             } else {
                 message = "Перед закриваючою дужкою ')' повинен бути операнд.";
             }
 
-            errors.add(new SyntaxError(message, token.getPosition()));
+            errors.add(new SyntaxError(message, token.position()));
 
             contextStack.pop();
             return State.EXPECT_OPERATOR;
@@ -271,14 +271,14 @@ public class SyntaxAnalyzer {
         if ("pow".equals(functionName) && context.getArgumentCount() != 2) {
             errors.add(new SyntaxError("Функція '" + functionName + "' повинна мати рівно 2 аргументи, "
                             + "але отримано " + context.getArgumentCount() + ".",
-                    token.getPosition()
+                    token.position()
             ));
         }
 
         if (isCustomFunction && (context.getArgumentCount() < 1 || context.getArgumentCount() > 2)) {
             errors.add(new SyntaxError(
                     "Функція '" + functionName + "' повинна мати від 1 до 2 аргументів.",
-                    token.getPosition()
+                    token.position()
             ));
         }
 
@@ -287,15 +287,15 @@ public class SyntaxAnalyzer {
     }
 
     private State getNextState(State state, Token token, Token previousToken, String pendingFunction, List<SyntaxError> errors) {
-        TokenType tokenType = token.getType();
+        TokenType tokenType = token.type();
 
         if (tokenType == TokenType.MINUS && state == State.EXPECT_OPERAND) {
-            if (previousToken == null || previousToken.getType() == TokenType.LEFT_PAREN) {
+            if (previousToken == null || previousToken.type() == TokenType.LEFT_PAREN) {
                 return State.EXPECT_NEGATIVE_OPERAND;
             }
 
             errors.add(new SyntaxError("Від'ємний операнд у середині виразу повинен бути взятий у дужки.",
-                    token.getPosition()
+                    token.position()
             ));
 
             return null;
@@ -306,7 +306,7 @@ public class SyntaxAnalyzer {
                 .get(tokenType);
 
         if (nextState == null) {
-            errors.add(new SyntaxError(getErrorMessage(state, token, previousToken, pendingFunction), token.getPosition()));
+            errors.add(new SyntaxError(getErrorMessage(state, token, previousToken, pendingFunction), token.position()));
             return null;
         }
 
@@ -314,7 +314,7 @@ public class SyntaxAnalyzer {
     }
 
     private String getErrorMessage(State state, Token token, Token previousToken, String pendingFunction) {
-        TokenType type = token.getType();
+        TokenType type = token.type();
 
         if (state == State.EXPECT_OPERAND) {
             if (type == TokenType.PLUS
@@ -323,15 +323,15 @@ public class SyntaxAnalyzer {
                     || type == TokenType.DIVIDE) {
 
                 if (previousToken == null) {
-                    return "Вираз не може починатися з оператора '" + token.getValue() + "'.";
+                    return "Вираз не може починатися з оператора '" + token.value() + "'.";
                 }
 
-                return "Неочікуваний " + type.getDescription() + " '" + token.getValue() + "'"
+                return "Неочікуваний " + type.getDescription() + " '" + token.value() + "'"
                         + ". Після попереднього оператора повинен бути операнд.";
             }
 
             if (isOperand(type)) {
-                return "Неочікуваний " + type.getDescription() + " '" + token.getValue() + "'"
+                return "Неочікуваний " + type.getDescription() + " '" + token.value() + "'"
                         + " '. Перед ним відсутній оператор.";
             }
 
@@ -340,25 +340,25 @@ public class SyntaxAnalyzer {
                         "Перед нею повинен бути операнд.";
             }
 
-            return "Неочікуваний " + type.getDescription() + " '" + token.getValue() + "'.";
+            return "Неочікуваний " + type.getDescription() + " '" + token.value() + "'.";
         }
 
         if (state == State.EXPECT_OPERATOR) {
             if (isOperand(type)) {
-                return "Між " + previousToken.getType().getDescription() + " '" + previousToken.getValue() + "' та " +
-                        type.getDescription() + " '" + token.getValue() + "' відсутній оператор.";
+                return "Між " + previousToken.type().getDescription() + " '" + previousToken.value() + "' та " +
+                        type.getDescription() + " '" + token.value() + "' відсутній оператор.";
             }
 
             if (type == TokenType.LEFT_PAREN) {
-                return "Між " + previousToken.getType().getDescription() + " '" + previousToken.getValue() +
+                return "Між " + previousToken.type().getDescription() + " '" + previousToken.value() +
                         "' та відкриваючою дужкою '(' відсутній оператор.";
             }
 
-            return "Неочікуваний " + type.getDescription() + " '" + token.getValue() + "'. Очікувався оператор.";
+            return "Неочікуваний " + type.getDescription() + " '" + token.value() + "'. Очікувався оператор.";
         }
 
         if (state == State.EXPECT_NEGATIVE_OPERAND) {
-            String operator = previousToken == null ? "-" : previousToken.getValue();
+            String operator = previousToken == null ? "-" : previousToken.value();
             return "Після оператора '" + operator + "' повинен бути операнд.";
         }
 
