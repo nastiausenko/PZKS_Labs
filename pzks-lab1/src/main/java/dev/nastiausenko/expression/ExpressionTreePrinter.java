@@ -1,5 +1,7 @@
 package dev.nastiausenko.expression;
 
+import dev.nastiausenko.lab3.CommutativeTransformer;
+
 import hu.webarticum.treeprinter.AnsiMode;
 import hu.webarticum.treeprinter.SimpleTreeNode;
 import hu.webarticum.treeprinter.printer.traditional.TraditionalTreePrinter;

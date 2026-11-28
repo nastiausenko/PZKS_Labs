@@ -1,7 +1,7 @@
 package dev.nastiausenko.expression;
 
-import dev.nastiausenko.lexer.Token;
-import dev.nastiausenko.lexer.TokenType;
+import dev.nastiausenko.lab1.lexer.Token;
+import dev.nastiausenko.lab1.lexer.TokenType;
 
 import java.util.List;
 

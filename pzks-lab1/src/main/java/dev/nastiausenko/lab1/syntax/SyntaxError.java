@@ -1,4 +1,4 @@
-package dev.nastiausenko.syntax;
+package dev.nastiausenko.lab1.syntax;
 
 public class SyntaxError {
     private final String error;

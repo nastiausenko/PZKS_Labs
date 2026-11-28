@@ -1,17 +1,17 @@
 package dev.nastiausenko;
 
-import dev.nastiausenko.expression.CommutativeTransformer;
-import dev.nastiausenko.expression.EquivalentFormsGenerator;
-import dev.nastiausenko.expression.ExpressionNode;
-import dev.nastiausenko.expression.ExpressionOptimizer;
-import dev.nastiausenko.expression.ExpressionParser;
 import dev.nastiausenko.expression.ExpressionTreePrinter;
-import dev.nastiausenko.expression.ParallelTreeBuilder;
-import dev.nastiausenko.lexer.Lexer;
-import dev.nastiausenko.lexer.LexicalError;
-import dev.nastiausenko.lexer.Token;
-import dev.nastiausenko.syntax.SyntaxAnalyzer;
-import dev.nastiausenko.syntax.SyntaxError;
+import dev.nastiausenko.expression.ExpressionNode;
+import dev.nastiausenko.expression.ExpressionParser;
+import dev.nastiausenko.lab2.ExpressionOptimizer;
+import dev.nastiausenko.lab2.ParallelTreeBuilder;
+import dev.nastiausenko.lab3.CommutativeTransformer;
+import dev.nastiausenko.lab3.EquivalentFormsGenerator;
+import dev.nastiausenko.lab1.lexer.Lexer;
+import dev.nastiausenko.lab1.lexer.LexicalError;
+import dev.nastiausenko.lab1.lexer.Token;
+import dev.nastiausenko.lab1.syntax.SyntaxAnalyzer;
+import dev.nastiausenko.lab1.syntax.SyntaxError;
 
 import java.util.HashSet;
 import java.util.List;

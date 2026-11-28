@@ -1,6 +1,6 @@
 package dev.nastiausenko.expression;
 
-import dev.nastiausenko.lexer.TokenType;
+import dev.nastiausenko.lab1.lexer.TokenType;
 
 import java.util.ArrayList;
 import java.util.Collections;

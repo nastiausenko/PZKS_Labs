@@ -1,6 +1,7 @@
-package dev.nastiausenko.expression;
+package dev.nastiausenko.lab3;
 
-import dev.nastiausenko.lexer.TokenType;
+import dev.nastiausenko.expression.ExpressionNode;
+import dev.nastiausenko.lab1.lexer.TokenType;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -10,7 +11,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Queue;
 import java.util.Set;
-
 
 public class EquivalentFormsGenerator {
     private static final int DEFAULT_MAX_FORMS = 12;
