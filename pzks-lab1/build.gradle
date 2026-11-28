@@ -33,25 +33,8 @@ test {
     useJUnitPlatform()
 }
 
-// Окремий набір ЛР-1–3: наявні тести ЛР-4 потребують її відсутньої реалізації.
-sourceSets {
-    lab3Test {
-        java.srcDirs = ['src/test/java']
-        java.exclude '**/DistributiveTransformerTests.java'
-        compileClasspath += sourceSets.main.output
-        runtimeClasspath += sourceSets.main.output
-    }
-}
-
 configurations {
     lab3TestImplementation.extendsFrom testImplementation
     lab3TestRuntimeOnly.extendsFrom testRuntimeOnly
 }
 
-tasks.register('testLab3', Test) {
-    description = 'Перевіряє ЛР-1–3 незалежно від незавершеної ЛР-4.'
-    group = 'verification'
-    testClassesDirs = sourceSets.lab3Test.output.classesDirs
-    classpath = sourceSets.lab3Test.runtimeClasspath
-    useJUnitPlatform()
-}

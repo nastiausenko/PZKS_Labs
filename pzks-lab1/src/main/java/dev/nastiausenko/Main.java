@@ -7,16 +7,15 @@ import dev.nastiausenko.lab2.ExpressionOptimizer;
 import dev.nastiausenko.lab2.ParallelTreeBuilder;
 import dev.nastiausenko.lab3.CommutativeTransformer;
 import dev.nastiausenko.lab3.EquivalentFormsGenerator;
+import dev.nastiausenko.lab4.DistributiveTransformer;
 import dev.nastiausenko.lab1.lexer.Lexer;
 import dev.nastiausenko.lab1.lexer.LexicalError;
 import dev.nastiausenko.lab1.lexer.Token;
 import dev.nastiausenko.lab1.syntax.SyntaxAnalyzer;
 import dev.nastiausenko.lab1.syntax.SyntaxError;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Scanner;
-import java.util.Set;
+import java.util.*;
+import java.util.stream.IntStream;
 
 public class Main {
     private static final String COMPARISON_FORMAT = "%-28s | %8s | %6s | %12s | %13s";
@@ -70,6 +69,7 @@ public class Main {
             ExpressionNode parallel = runLab2(root);
 
             runLab3(parallel);
+            runLab4(parallel);
 
         } catch (ArithmeticException exception) {
             System.out.println(
@@ -173,17 +173,75 @@ public class Main {
         }
     }
 
-    private void printComparison(List<String> stages, List<ExpressionNode> roots) {
-        String header = String.format(
-                COMPARISON_FORMAT,
-                "Етап",
-                "Операції",
-                "Яруси",
-                "Макс. ширина",
-                "Дисбаланс ваг"
-        );
+    private void runLab4(ExpressionNode input) {
+        DistributiveTransformer.Result result = new DistributiveTransformer().transform(input);
+        printLab4(input, result);
+    }
 
-        System.out.println("\nПорівняння дерев:");
+    private void printLab4(ExpressionNode input, DistributiveTransformer.Result result) {
+        List<DistributiveTransformer.Form> forms = result.forms();
+
+        System.out.println("\nЛР-4. Дистрибутивний закон");
+        System.out.println("Паралельна форма ЛР-2: " + input.toInfixString());
+        System.out.println("\nЗнайдено еквівалентних форм: " + forms.size());
+
+        if (result.truncated()) {
+            System.out.println("Пошук обмежено: отримано частину множини форм.");
+        }
+
+        printDistributiveForms(forms);
+
+        DistributiveTransformer.Form best = result.bestForm();
+        int bestNumber = forms.indexOf(best) + 1;
+
+        System.out.println("\nОбрана форма: " + bestNumber);
+        System.out.println("Вираз: " + best.root().toInfixString());
+
+        if (bestNumber == 1) {
+            System.out.println("Початкова форма є найкращою серед знайдених.");
+
+            printer.printSideBySide(List.of("Обрана форма ЛР-4"), List.of(best.root()), detailed);
+            return;
+        }
+
+        List<String> titles = List.of("Паралельна форма ЛР-2", "Обрана форма ЛР-4");
+        List<ExpressionNode> roots = List.of(input, best.root());
+
+        printer.printSideBySide(titles, roots, detailed);
+        printComparison(titles, roots);
+    }
+
+    private void printDistributiveForms(List<DistributiveTransformer.Form> forms) {
+        List<String> titles = new ArrayList<>();
+        List<ExpressionNode> roots = new ArrayList<>();
+
+        System.out.println();
+
+        for (int i = 0; i < forms.size(); i++) {
+            DistributiveTransformer.Form form = forms.get(i);
+            String title = "Форма " + (i + 1);
+
+            titles.add(title);
+            roots.add(form.root());
+
+            System.out.println(title + ": " + form.root().toInfixString());
+
+            if (form.parentIndex() >= 0) {
+                System.out.printf("  Отримано з форми %d: %s%n", form.parentIndex() + 1, form.rule());
+            }
+        }
+
+        printComparison("Порівняння еквівалентних форм:", "Форма", titles, roots);
+    }
+
+    private void printComparison(List<String> stages, List<ExpressionNode> roots) {
+        printComparison("Порівняння дерев:", "Етап", stages, roots);
+    }
+
+    private void printComparison(String title, String firstColumn, List<String> stages, List<ExpressionNode> roots) {
+        String header = String.format(COMPARISON_FORMAT, firstColumn, "Операції", "Яруси", "Макс. ширина", "Дисбаланс ваг");
+
+        System.out.println("\n" + title);
         System.out.println(header);
         System.out.println("-".repeat(header.length()));
 
