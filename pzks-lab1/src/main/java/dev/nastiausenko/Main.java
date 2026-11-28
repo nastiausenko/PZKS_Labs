@@ -13,192 +13,227 @@ import dev.nastiausenko.lexer.Token;
 import dev.nastiausenko.syntax.SyntaxAnalyzer;
 import dev.nastiausenko.syntax.SyntaxError;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Scanner;
+import java.util.Set;
 
 public class Main {
-    public static void main(String[] args) {
-        Scanner scanner = new Scanner(System.in);
-        boolean detailed = List.of(args).contains("--details");
+    private static final String COMPARISON_FORMAT = "%-28s | %8s | %6s | %12s | %13s";
 
-        Lexer lexer = new Lexer();
-        SyntaxAnalyzer syntaxAnalyzer = new SyntaxAnalyzer();
+    private final Lexer lexer = new Lexer();
+    private final SyntaxAnalyzer syntaxAnalyzer = new SyntaxAnalyzer();
+    private final ExpressionTreePrinter printer = new ExpressionTreePrinter();
 
-        while (true) {
-            System.out.print("> ");
-            if (!scanner.hasNextLine()) {
-                break;
-            }
+    private final boolean detailed;
 
-            String input = scanner.nextLine();
-            if (input.equals("exit")) {
-                break;
-            }
-
-            if (input.isBlank()) {
-                continue;
-            }
-
-            List<Token> tokens = runLab1(input, lexer, syntaxAnalyzer);
-            if (tokens != null) {
-                processExpression(tokens, detailed);
-            }
-        }
-
-        scanner.close();
+    public Main(boolean detailed) {
+        this.detailed = detailed;
     }
 
-    private static List<Token> runLab1(String input, Lexer lexer, SyntaxAnalyzer analyzer) {
+    public static void main(String[] args) {
+        boolean detailed = List.of(args).contains("--details");
+        new Main(detailed).run();
+    }
+
+    private void run() {
+        try (Scanner scanner = new Scanner(System.in)) {
+            while (true) {
+                System.out.print("> ");
+
+                if (!scanner.hasNextLine()) {
+                    break;
+                }
+
+                String input = scanner.nextLine();
+
+                if (input.equals("exit")) {
+                    break;
+                }
+
+                if (!input.isBlank()) {
+                    processExpression(input);
+                }
+            }
+        }
+    }
+
+    private void processExpression(String input) {
+        List<Token> tokens = runLab1(input);
+
+        if (tokens == null) {
+            return;
+        }
+
+        try {
+            ExpressionNode root = new ExpressionParser(tokens).parse();
+            ExpressionNode parallel = runLab2(root);
+
+            runLab3(parallel);
+
+        } catch (ArithmeticException exception) {
+            System.out.println(
+                    "\nПомилка оптимізації: " + exception.getMessage()
+            );
+        }
+    }
+
+    private List<Token> runLab1(String input) {
         List<Token> tokens = lexer.tokenize(input);
         List<LexicalError> lexicalErrors = lexer.getErrors();
-        List<SyntaxError> syntaxErrors = analyzer.analyze(tokens);
+        List<SyntaxError> syntaxErrors = syntaxAnalyzer.analyze(tokens);
+
         if (!lexicalErrors.isEmpty() || !syntaxErrors.isEmpty()) {
             printErrors(input, lexicalErrors, syntaxErrors);
             return null;
         }
+
         return tokens;
     }
 
-    private static void processExpression(List<Token> tokens, boolean detailed) {
-        try {
-            ExpressionTreePrinter printer = new ExpressionTreePrinter();
-            ExpressionNode root = new ExpressionParser(tokens).parse();
-            ExpressionNode parallel = runLab2(root, printer, detailed);
-            runLab3(parallel, printer, detailed);
-        } catch (ArithmeticException exception) {
-            System.out.println("\nПомилка оптимізації: " + exception.getMessage());
-        }
-    }
-
-    private static ExpressionNode runLab2(ExpressionNode root, ExpressionTreePrinter printer, boolean detailed) {
+    private ExpressionNode runLab2(ExpressionNode root) {
         ExpressionNode optimized = new ExpressionOptimizer().optimize(root.copy());
         ExpressionNode parallel = new ParallelTreeBuilder().build(optimized.copy());
+
         if (detailed) {
-            printLab2(root, optimized, parallel, printer);
+            printer.printLegend();
+            System.out.println("\nЛР-2. Побудова паралельної форми");
+
+            printer.printSideBySide(
+                    List.of("Початкове дерево", "Оптимізоване дерево", "Паралельна форма ЛР-2"),
+                    List.of(root, optimized, parallel)
+            );
         }
+
         return parallel;
     }
 
-    private static void printLab2(ExpressionNode root, ExpressionNode optimized,
-                                  ExpressionNode parallel, ExpressionTreePrinter printer) {
-        printer.printLegend();
-        System.out.println("\nЛР-2. Побудова паралельної форми");
-        printer.printSideBySide(List.of("Початкове дерево", "Оптимізоване дерево", "Паралельна форма ЛР-2"),
-                List.of(root, optimized, parallel));
-    }
+    private void runLab3(ExpressionNode input) {
+        CommutativeTransformer.Result result = new CommutativeTransformer().transform(input);
 
-    private static void runLab3(ExpressionNode input, ExpressionTreePrinter printer, boolean detailed) {
-        var result = new CommutativeTransformer().transform(input);
-        printLab3(input, result, printer, detailed);
+        printLab3(input, result);
+
         if (detailed) {
             printEquivalentForms(result.balancedRoot());
         }
     }
 
-    private static void printLab3(ExpressionNode input, CommutativeTransformer.Result result,
-                                  ExpressionTreePrinter printer, boolean detailed) {
+    private void printLab3(ExpressionNode input, CommutativeTransformer.Result result) {
+        ExpressionNode sorted = result.sortedRoot();
+        ExpressionNode balanced = result.balancedRoot();
+
         System.out.println("\nЛР-3. Комутативний закон");
         System.out.println("Паралельна форма ЛР-2: " + input.toInfixString());
-        System.out.println("\nВиділення термів і визначення ваг (кількість операцій):");
-        printTermGroups(result.groups(), input, false);
+
+        System.out.println("\nВиділення термів і визначення ваг:");
+        printer.printTermGroups(result.groups(), input, false);
+
         System.out.println("Сортування за спаданням ваги:");
-        printTermGroups(result.groups(), input, true);
-        System.out.println("Терми за спаданням ваги: " + result.sortedRoot().toInfixString());
+        printer.printTermGroups(result.groups(), input, true);
+
+        System.out.println("Терми за спаданням ваги: " + sorted.toInfixString());
+
         System.out.println("\nПерестановка та перегрупування термів:");
-        System.out.println("Збалансована форма: " + result.balancedRoot().toInfixString());
-        List<ExpressionNode> branches = result.balancedRoot().getChildren();
-        if (branches.size() == 2) {
-            System.out.println("Ваги гілок кореня: " + branches.get(0).getOperationCount()
-                    + " і " + branches.get(1).getOperationCount());
-        }
-        List<ExpressionNode> roots = List.of(input, result.sortedRoot(), result.balancedRoot());
-        printer.printSideBySide(List.of("Паралельна форма ЛР-2", "Терми за вагою", "Збалансоване дерево ЛР-3"),
-                roots, detailed);
-        printComparison(List.of("Паралельна форма ЛР-2", "Терми за вагою", "Після балансування (ЛР-3)"), roots);
+        System.out.println("Збалансована форма: " + balanced.toInfixString());
+
+        printRootWeights(balanced);
+
+        List<String> titles = List.of("Паралельна форма ЛР-2", "Терми за вагою", "Збалансоване дерево ЛР-3");
+
+        List<ExpressionNode> roots = List.of(input, sorted, balanced);
+
+        printer.printSideBySide(titles, roots, detailed);
+        printComparison(titles, roots);
     }
 
-    private static void printTermGroups(List<CommutativeTransformer.TermGroup> groups,
-                                        ExpressionNode input, boolean sorted) {
-        if (groups.isEmpty()) {
-            System.out.println("  " + input.toInfixString() + " [" + input.getOperationCount() + "]");
-            return;
-        }
-        for (int i = 0; i < groups.size(); i++) {
-            var group = groups.get(i);
-            String label = groups.size() == 1 ? "  " : "  Група " + (i + 1) + " — " + group.expression() + ": ";
-            List<CommutativeTransformer.Term> terms = sorted ? group.sortedTerms() : group.terms();
-            System.out.println(label + String.join("; ", terms.stream()
-                    .map(term -> term.expression() + " [" + term.weight() + "]").toList()));
+    private void printRootWeights(ExpressionNode root) {
+        List<ExpressionNode> children = root.getChildren();
+
+        if (children.size() == 2) {
+            System.out.printf(
+                    "Ваги гілок кореня: %d і %d%n",
+                    children.get(0).getOperationCount(),
+                    children.get(1).getOperationCount()
+            );
         }
     }
 
-    private static void printEquivalentForms(ExpressionNode balanced) {
-        var result = new EquivalentFormsGenerator().generate(balanced);
-        System.out.println("\nМножина еквівалентних форм: " + result.forms().size());
-        for (int i = 0; i < result.forms().size(); i++) {
-            System.out.println("Форма " + (i + 1) + ": " + result.forms().get(i).toInfixString());
+    private void printEquivalentForms(ExpressionNode root) {
+        EquivalentFormsGenerator.Result result = new EquivalentFormsGenerator().generate(root);
+        List<ExpressionNode> forms = result.forms();
+
+        System.out.println("\nЗгенеровано еквівалентних форм: " + forms.size());
+
+        for (int i = 0; i < forms.size(); i++) {
+            System.out.printf("Форма %d: %s%n", i + 1, forms.get(i).toInfixString());
         }
+
         if (result.truncated()) {
-            System.out.println("Пошук обмежено: показано частину множини (до 12 форм, до 10000 спроб).");
+            System.out.println("Пошук обмежено: показано частину множини форм.");
         }
     }
 
-    private static void printComparison(List<String> stages, List<ExpressionNode> roots) {
+    private void printComparison(List<String> stages, List<ExpressionNode> roots) {
+        String header = String.format(
+                COMPARISON_FORMAT,
+                "Етап",
+                "Операції",
+                "Яруси",
+                "Макс. ширина",
+                "Дисбаланс ваг"
+        );
+
         System.out.println("\nПорівняння дерев:");
-        System.out.printf("%-28s | %8s | %6s | %12s | %13s%n",
-                "Етап", "Операції", "Яруси", "Макс. ширина", "Дисбаланс ваг");
-        System.out.println("-".repeat(83));
-        for (int i = 0; i < stages.size(); i++) {
+        System.out.println(header);
+        System.out.println("-".repeat(header.length()));
+
+        for (int i = 0; i < roots.size(); i++) {
             ExpressionNode root = roots.get(i);
-            System.out.printf("%-28s | %8d | %6d | %12d | %13d%n", stages.get(i),
-                    root.getOperationCount(), root.getHeight(), root.getWidth(), root.getWeightImbalance());
+
+            System.out.printf(
+                    COMPARISON_FORMAT + "%n",
+                    stages.get(i),
+                    root.getOperationCount(),
+                    root.getHeight(),
+                    root.getWidth(),
+                    root.getWeightImbalance()
+            );
         }
     }
 
-    private static void printErrors(String expression, List<LexicalError> lexicalErrors, List<SyntaxError> syntaxErrors) {
+    private void printErrors(String expression, List<LexicalError> lexicalErrors, List<SyntaxError> syntaxErrors) {
+        Set<Integer> positions = new HashSet<>();
+
+        lexicalErrors.forEach(error -> positions.add(error.position()));
+        syntaxErrors.forEach(error -> positions.add(error.getPosition()));
+
         System.out.println("\nПомилки:");
         System.out.println(expression);
 
         for (int i = 0; i <= expression.length(); i++) {
-            if (hasLexicalErrorAtPosition(lexicalErrors, i) || hasSyntaxErrorAtPosition(syntaxErrors, i)) {
-                System.out.print("^");
-            } else {
-                System.out.print(" ");
-            }
+            System.out.print(positions.contains(i) ? '^' : ' ');
         }
 
         System.out.println();
 
-        int errorNumber = 1;
+        int number = 1;
 
         for (LexicalError error : lexicalErrors) {
-            System.out.println(errorNumber++ + ". Лексична помилка, позиція " + error.position()
-                    + ": " + error.error());
+            System.out.printf(
+                    "%d. Лексична помилка, позиція %d: %s%n",
+                    number++,
+                    error.position(),
+                    error.error()
+            );
         }
 
         for (SyntaxError error : syntaxErrors) {
-            System.out.println(errorNumber++ + ". Синтаксична помилка, позиція " + error.getPosition()
-                    + ": " + error.getError());
+            System.out.printf(
+                    "%d. Синтаксична помилка, позиція %d: %s%n",
+                    number++,
+                    error.getPosition(),
+                    error.getError()
+            );
         }
-    }
-
-    private static boolean hasLexicalErrorAtPosition(List<LexicalError> errors, int position) {
-        for (LexicalError error : errors) {
-            if (error.position() == position) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static boolean hasSyntaxErrorAtPosition(List<SyntaxError> errors, int position) {
-        for (SyntaxError error : errors) {
-            if (error.getPosition() == position) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

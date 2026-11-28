@@ -14,6 +14,7 @@ import java.util.List;
 public class ExpressionTreePrinter {
 
     private static final AnsiFormat TITLE_COLOR = AnsiFormat.BOLD.compose(AnsiFormat.BRIGHT_BLUE);
+    private static final AnsiFormat TERM_COLOR = AnsiFormat.BOLD.compose(AnsiFormat.BRIGHT_CYAN);
     private static final AnsiFormat SEPARATOR_COLOR = AnsiFormat.BRIGHT_BLACK;
     private static final String COLUMN_SEPARATOR = "   │   ";
 
@@ -24,6 +25,41 @@ public class ExpressionTreePrinter {
                         + color("числа й константи", AnsiFormat.GREEN) + ", "
                         + color("функції", AnsiFormat.MAGENTA) + "."
         );
+    }
+
+    public void printTermGroups(List<CommutativeTransformer.TermGroup> groups, ExpressionNode input, boolean sorted) {
+        if (groups.isEmpty()) {
+            printTerm(1, input.toInfixString(), input.getOperationCount());
+            return;
+        }
+
+        for (int i = 0; i < groups.size(); i++) {
+            printTermGroup(i + 1, groups.get(i), sorted);
+        }
+    }
+
+    private void printTermGroup(int groupNumber, CommutativeTransformer.TermGroup group, boolean sorted) {
+        System.out.println(color("  Група " + groupNumber, TITLE_COLOR));
+
+        if (!sorted) {
+            System.out.println(color("    Вираз: " + group.expression(), SEPARATOR_COLOR));
+        }
+
+        List<CommutativeTransformer.Term> terms = sorted ? group.sortedTerms() : group.terms();
+
+        for (CommutativeTransformer.Term term : terms) {
+            int termNumber = group.terms().indexOf(term) + 1;
+            printTerm(termNumber, term.expression(), term.weight());
+        }
+
+        System.out.println();
+    }
+
+    private void printTerm(int termNumber, String expression, int weight) {
+        String label = "⟦ T" + termNumber + ": " + expression + " ⟧";
+        String weightLabel = "вага: " + weight;
+
+        System.out.println("    " + color(label, TERM_COLOR) + "  " + color(weightLabel, AnsiFormat.YELLOW));
     }
 
     public void printSideBySide(List<String> titles, List<ExpressionNode> roots) {
@@ -161,8 +197,6 @@ public class ExpressionTreePrinter {
                 .max()
                 .orElse(0);
     }
-
-    // Рендеринг дерева
 
     private List<String> render(ExpressionNode root) {
         TraditionalTreePrinter printer = new TraditionalTreePrinter(AnsiMode.ENABLED, SEPARATOR_COLOR);
