@@ -125,11 +125,7 @@ public class Main {
         System.out.println("\nЛР-3. Комутативний закон");
         System.out.println("Паралельна форма ЛР-2: " + input.toInfixString());
 
-        System.out.println("\nВиділення термів і визначення ваг:");
-        printer.printTermGroups(result.groups(), input, false);
-
-        System.out.println("Сортування за спаданням ваги:");
-        printer.printTermGroups(result.groups(), input, true);
+        printer.printTermGroups(result.groups(), input);
 
         System.out.println("Терми за спаданням ваги: " + sorted.toInfixString());
 
