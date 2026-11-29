@@ -12,6 +12,7 @@ import hu.webarticum.treeprinter.text.TextUtil;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class ExpressionTreePrinter {
 
@@ -68,11 +69,92 @@ public class ExpressionTreePrinter {
         return "    " + color(label, TERM_COLOR) + "  " + color(weightLabel, AnsiFormat.YELLOW);
     }
 
-    public void printSideBySide(List<String> titles, List<ExpressionNode> roots) {
-        printSideBySide(titles, roots, true);
+    public void printBalancingSteps(List<CommutativeTransformer.TermGroup> groups) {
+        boolean hasGroups = false;
+
+        for (int i = 0; i < groups.size(); i++) {
+            CommutativeTransformer.TermGroup group = groups.get(i);
+
+            if (group.terms().size() < 2) {
+                continue;
+            }
+
+            hasGroups = true;
+            ExpressionNode before = skipUnaryMinus(group.originalRoot());
+            ExpressionNode after = skipUnaryMinus(group.balancedRoot());
+            ExpressionNode left = after.getChildren().get(0);
+            ExpressionNode right = after.getChildren().get(1);
+            List<String> balancedOrder = new ArrayList<>();
+            collectTermLabels(group.balancedRoot(), group.terms(), balancedOrder);
+
+            System.out.println(color("  Група " + (i + 1), TITLE_COLOR));
+            String sortedOrder = termOrder(group.sortedTerms(), group);
+            String finalOrder = String.join(", ", balancedOrder);
+
+            System.out.println(sortedOrder.equals(finalOrder)
+                    ? "    Порядок термів збережено: " + color(finalOrder, TERM_COLOR)
+                    : "    Перестановка для балансування (комутативність): "
+                            + color(sortedOrder, TERM_COLOR) + " → " + color(finalOrder, TERM_COLOR));
+            System.out.println("    Розподіл: ліва " + formatBranchTerms(left, group)
+                    + "  │  права " + formatBranchTerms(right, group));
+            System.out.println("    Структура піддерева: " + group.balancedRoot().toInfixString());
+            System.out.printf("    Ваги гілок ЛР-2 → ЛР-3%s: %s → %s%n",
+                    group.originalRoot().isUnaryMinus() || group.balancedRoot().isUnaryMinus()
+                            ? " (без зовнішнього унарного мінуса)" : "",
+                    formatBranchWeights(before), formatBranchWeights(after));
+        }
+
+        if (!hasGroups) {
+            System.out.println("  Немає груп із двома або більше термами для балансування.");
+        }
     }
 
-    public void printSideBySide(List<String> titles, List<ExpressionNode> roots, boolean includeStatistics) {
+    private String termOrder(List<CommutativeTransformer.Term> terms,
+                             CommutativeTransformer.TermGroup group) {
+        return terms.stream()
+                .map(term -> "T" + (group.terms().indexOf(term) + 1))
+                .collect(Collectors.joining(", "));
+    }
+
+    private String formatBranchTerms(ExpressionNode branch, CommutativeTransformer.TermGroup group) {
+        List<String> labels = new ArrayList<>();
+        collectTermLabels(branch, group.terms(), labels);
+
+        return color("⟦ " + String.join(", ", labels) + " ⟧", TERM_COLOR)
+                + " (вага: " + branch.getOperationCount() + ")";
+    }
+
+    private void collectTermLabels(ExpressionNode node, List<CommutativeTransformer.Term> terms,
+                                   List<String> labels) {
+        for (int i = 0; i < terms.size(); i++) {
+            if (node == terms.get(i).balancedRoot()) {
+                labels.add("T" + (i + 1));
+                return;
+            }
+        }
+
+        for (ExpressionNode child : node.getChildren()) {
+            collectTermLabels(child, terms, labels);
+        }
+    }
+
+    private ExpressionNode skipUnaryMinus(ExpressionNode root) {
+        while (root.isUnaryMinus()) {
+            root = root.getChildren().get(0);
+        }
+
+        return root;
+    }
+
+    private String formatBranchWeights(ExpressionNode root) {
+        int left = root.getChildren().get(0).getOperationCount();
+        int right = root.getChildren().get(1).getOperationCount();
+
+        return color(left + " і " + right + " (різниця: " + Math.abs(left - right) + ")",
+                AnsiFormat.YELLOW);
+    }
+
+    public void printSideBySide(List<String> titles, List<ExpressionNode> roots) {
         validateInput(titles, roots);
 
         List<List<String>> drawings = roots.stream()
@@ -88,8 +170,7 @@ public class ExpressionTreePrinter {
                     titles.get(i),
                     roots.get(i),
                     drawings.get(i),
-                    drawingHeight,
-                    includeStatistics
+                    drawingHeight
             ));
         }
 
@@ -100,8 +181,7 @@ public class ExpressionTreePrinter {
             String title,
             ExpressionNode root,
             List<String> drawing,
-            int drawingHeight,
-            boolean includeStatistics
+            int drawingHeight
     ) {
         List<String> column = new ArrayList<>();
 
@@ -111,10 +191,8 @@ public class ExpressionTreePrinter {
 
         padColumn(column, drawingHeight + 2);
 
-        if (includeStatistics) {
-            column.add("");
-            column.addAll(buildStatistics(root));
-        }
+        column.add("");
+        column.addAll(buildStatistics(root));
 
         return column;
     }
@@ -134,10 +212,10 @@ public class ExpressionTreePrinter {
                 .max()
                 .orElse(0);
 
-        statistics.add("Операцій: " + root.getOperationCount());
-        statistics.add("Ярусів: " + root.getHeight());
-        statistics.add("Макс. ширина: " + maxWidth);
-        statistics.add("Дисбаланс ваг: " + root.getWeightImbalance());
+//        statistics.add("Операцій: " + root.getOperationCount());
+//        statistics.add("Ярусів: " + root.getHeight());
+//        statistics.add("Макс. ширина: " + maxWidth);
+//        statistics.add("Дисбаланс ваг: " + root.getWeightImbalance());
 
         for (int i = 0; i < levels.size(); i++) {
             statistics.add(formatLevel(i + 1, levels.get(i)));
