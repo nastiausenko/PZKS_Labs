@@ -70,16 +70,17 @@ public class CommutativeTransformer {
         List<Term> sortedTerms = new ArrayList<>(terms);
         sortedTerms.sort(BY_WEIGHT);
 
-        groups.add(groupIndex, new TermGroup(
-                node.toInfixString(),
-                List.copyOf(terms),
-                List.copyOf(sortedTerms)
-        ));
-
         int position = node.getPosition();
 
         ExpressionNode sortedRoot = buildSorted(sortedTerms, operator, position);
         ExpressionNode balancedRoot = buildBalanced(sortedTerms, operator, position);
+
+        groups.add(groupIndex, new TermGroup(
+                node.copy(),
+                List.copyOf(terms),
+                List.copyOf(sortedTerms),
+                balancedRoot
+        ));
 
         return new Term(sortedRoot, balancedRoot, false);
     }
@@ -407,7 +408,11 @@ public class CommutativeTransformer {
 
     private record Partition(List<Term> left, List<Term> right) { }
 
-    public record TermGroup(String expression, List<Term> terms, List<Term> sortedTerms) { }
+    public record TermGroup(ExpressionNode originalRoot, List<Term> terms, List<Term> sortedTerms, ExpressionNode balancedRoot) {
+        public String expression() {
+            return originalRoot.toInfixString();
+        }
+    }
 
     public record Result(ExpressionNode sortedRoot, ExpressionNode balancedRoot, List<TermGroup> groups) { }
 }

@@ -14,25 +14,22 @@ import dev.nastiausenko.lab1.lexer.Token;
 import dev.nastiausenko.lab1.syntax.SyntaxAnalyzer;
 import dev.nastiausenko.lab1.syntax.SyntaxError;
 
-import java.util.*;
-import java.util.stream.IntStream;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Scanner;
+import java.util.Set;
 
 public class Main {
     private static final String COMPARISON_FORMAT = "%-28s | %8s | %6s | %12s | %13s";
+    public static final String BOLD = "\u001B[1m";
+    public static final String RESET = "\u001B[0m";
 
     private final Lexer lexer = new Lexer();
     private final SyntaxAnalyzer syntaxAnalyzer = new SyntaxAnalyzer();
     private final ExpressionTreePrinter printer = new ExpressionTreePrinter();
 
-    private final boolean detailed;
-
-    public Main(boolean detailed) {
-        this.detailed = detailed;
-    }
-
     public static void main(String[] args) {
-        boolean detailed = List.of(args).contains("--details");
-        new Main(detailed).run();
+        new Main().run();
     }
 
     private void run() {
@@ -95,15 +92,13 @@ public class Main {
         ExpressionNode optimized = new ExpressionOptimizer().optimize(root.copy());
         ExpressionNode parallel = new ParallelTreeBuilder().build(optimized.copy());
 
-        if (detailed) {
-            printer.printLegend();
-            System.out.println("\nЛР-2. Побудова паралельної форми");
-
-            printer.printSideBySide(
-                    List.of("Початкове дерево", "Оптимізоване дерево", "Паралельна форма ЛР-2"),
-                    List.of(root, optimized, parallel)
-            );
-        }
+//        printer.printLegend();
+//        System.out.println("\nЛР-2. Побудова паралельної форми");
+//
+//        printer.printSideBySide(
+//                List.of("Початкове дерево", "Оптимізоване дерево", "Паралельна форма ЛР-2"),
+//                List.of(root, optimized, parallel)
+//        );
 
         return parallel;
     }
@@ -112,10 +107,6 @@ public class Main {
         CommutativeTransformer.Result result = new CommutativeTransformer().transform(input);
 
         printLab3(input, result);
-
-        if (detailed) {
-            printEquivalentForms(result.balancedRoot());
-        }
     }
 
     private void printLab3(ExpressionNode input, CommutativeTransformer.Result result) {
@@ -130,15 +121,14 @@ public class Main {
         System.out.println("Терми за спаданням ваги: " + sorted.toInfixString());
 
         System.out.println("\nПерестановка та перегрупування термів:");
-        System.out.println("Збалансована форма: " + balanced.toInfixString());
-
-        printRootWeights(balanced);
+        printer.printBalancingSteps(result.groups());
+        System.out.println(BOLD + "\nЗбалансована форма: " + RESET + balanced.toInfixString());
 
         List<String> titles = List.of("Паралельна форма ЛР-2", "Терми за вагою", "Збалансоване дерево ЛР-3");
 
         List<ExpressionNode> roots = List.of(input, sorted, balanced);
 
-        printer.printSideBySide(titles, roots, detailed);
+        printer.printSideBySide(titles, roots);
         printComparison(titles, roots);
     }
 
@@ -151,21 +141,6 @@ public class Main {
                     children.get(0).getOperationCount(),
                     children.get(1).getOperationCount()
             );
-        }
-    }
-
-    private void printEquivalentForms(ExpressionNode root) {
-        EquivalentFormsGenerator.Result result = new EquivalentFormsGenerator().generate(root);
-        List<ExpressionNode> forms = result.forms();
-
-        System.out.println("\nЗгенеровано еквівалентних форм: " + forms.size());
-
-        for (int i = 0; i < forms.size(); i++) {
-            System.out.printf("Форма %d: %s%n", i + 1, forms.get(i).toInfixString());
-        }
-
-        if (result.truncated()) {
-            System.out.println("Пошук обмежено: показано частину множини форм.");
         }
     }
 
