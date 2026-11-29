@@ -156,7 +156,7 @@ public class DistributiveTransformer {
         private Search(ExpressionNode root) {
             operationLimit = Math.max(maxOperations, root.getOperationCount());
 
-            forms.add(new Form(root.copy(), -1, "Паралельна форма ЛР-2"));
+            forms.add(new Form(root.copy(), -1, "Паралельна форма ЛР-2", List.of()));
             unique.add(root.toInfixString());
         }
 
@@ -190,7 +190,7 @@ public class DistributiveTransformer {
             String rule = side == LEFT ? "Розкриття лівих дужок" : "Розкриття правих дужок";
 
             unique.add(key);
-            forms.add(new Form(candidate, parentIndex, rule));
+            forms.add(new Form(candidate, parentIndex, rule, path));
         }
 
         private void stop() {
@@ -199,7 +199,11 @@ public class DistributiveTransformer {
         }
     }
 
-    public record Form(ExpressionNode root, int parentIndex, String rule) { }
+    public record Form(ExpressionNode root, int parentIndex, String rule, List<Integer> path) {
+        public Form {
+            path = List.copyOf(path);
+        }
+    }
 
     public record Result(List<Form> forms, boolean truncated) {
 

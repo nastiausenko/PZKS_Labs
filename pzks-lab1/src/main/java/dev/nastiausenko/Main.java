@@ -6,7 +6,6 @@ import dev.nastiausenko.expression.ExpressionParser;
 import dev.nastiausenko.lab2.ExpressionOptimizer;
 import dev.nastiausenko.lab2.ParallelTreeBuilder;
 import dev.nastiausenko.lab3.CommutativeTransformer;
-import dev.nastiausenko.lab3.EquivalentFormsGenerator;
 import dev.nastiausenko.lab4.DistributiveTransformer;
 import dev.nastiausenko.lab1.lexer.Lexer;
 import dev.nastiausenko.lab1.lexer.LexicalError;
@@ -14,15 +13,14 @@ import dev.nastiausenko.lab1.lexer.Token;
 import dev.nastiausenko.lab1.syntax.SyntaxAnalyzer;
 import dev.nastiausenko.lab1.syntax.SyntaxError;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Scanner;
-import java.util.Set;
+import hu.webarticum.treeprinter.text.AnsiFormat;
+import hu.webarticum.treeprinter.text.ConsoleText;
+
+import java.util.*;
 
 public class Main {
     private static final String COMPARISON_FORMAT = "%-28s | %8s | %6s | %12s | %13s";
-    public static final String BOLD = "\u001B[1m";
-    public static final String RESET = "\u001B[0m";
+    private static final AnsiFormat SELECTED_ROW_COLOR = AnsiFormat.BOLD.compose(AnsiFormat.BRIGHT_GREEN);
 
     private final Lexer lexer = new Lexer();
     private final SyntaxAnalyzer syntaxAnalyzer = new SyntaxAnalyzer();
@@ -65,8 +63,8 @@ public class Main {
             ExpressionNode root = new ExpressionParser(tokens).parse();
             ExpressionNode parallel = runLab2(root);
 
-            runLab3(parallel);
-            runLab4(parallel);
+            ExpressionNode balanced = runLab3(parallel);
+            runLab4(parallel, balanced);
 
         } catch (ArithmeticException exception) {
             System.out.println(
@@ -90,103 +88,54 @@ public class Main {
 
     private ExpressionNode runLab2(ExpressionNode root) {
         ExpressionNode optimized = new ExpressionOptimizer().optimize(root.copy());
-        ExpressionNode parallel = new ParallelTreeBuilder().build(optimized.copy());
-
-//        printer.printLegend();
-//        System.out.println("\nЛР-2. Побудова паралельної форми");
-//
-//        printer.printSideBySide(
-//                List.of("Початкове дерево", "Оптимізоване дерево", "Паралельна форма ЛР-2"),
-//                List.of(root, optimized, parallel)
-//        );
-
-        return parallel;
+        return new ParallelTreeBuilder().build(optimized.copy());
     }
 
-    private void runLab3(ExpressionNode input) {
-        CommutativeTransformer.Result result = new CommutativeTransformer().transform(input);
-
-        printLab3(input, result);
+    private ExpressionNode runLab3(ExpressionNode input) {
+        return new CommutativeTransformer().transform(input).balancedRoot();
     }
 
-    private void printLab3(ExpressionNode input, CommutativeTransformer.Result result) {
-        ExpressionNode sorted = result.sortedRoot();
-        ExpressionNode balanced = result.balancedRoot();
-
-        System.out.println("\nЛР-3. Комутативний закон");
-        System.out.println("Паралельна форма ЛР-2: " + input.toInfixString());
-
-        printer.printTermGroups(result.groups(), input);
-
-        System.out.println("Терми за спаданням ваги: " + sorted.toInfixString());
-
-        System.out.println("\nПерестановка та перегрупування термів:");
-        printer.printBalancingSteps(result.groups());
-        System.out.println(BOLD + "\nЗбалансована форма: " + RESET + balanced.toInfixString());
-
-        List<String> titles = List.of("Паралельна форма ЛР-2", "Терми за вагою", "Збалансоване дерево ЛР-3");
-
-        List<ExpressionNode> roots = List.of(input, sorted, balanced);
-
-        printer.printSideBySide(titles, roots);
-        printComparison(titles, roots);
-    }
-
-    private void printRootWeights(ExpressionNode root) {
-        List<ExpressionNode> children = root.getChildren();
-
-        if (children.size() == 2) {
-            System.out.printf(
-                    "Ваги гілок кореня: %d і %d%n",
-                    children.get(0).getOperationCount(),
-                    children.get(1).getOperationCount()
-            );
-        }
-    }
-
-    private void runLab4(ExpressionNode input) {
+    private void runLab4(ExpressionNode input, ExpressionNode balanced) {
         DistributiveTransformer.Result result = new DistributiveTransformer().transform(input);
-        printLab4(input, result);
+        printLab4(input, balanced, result);
     }
 
-    private void printLab4(ExpressionNode input, DistributiveTransformer.Result result) {
+    private void printLab4(ExpressionNode input, ExpressionNode balanced, DistributiveTransformer.Result result) {
         List<DistributiveTransformer.Form> forms = result.forms();
+        DistributiveTransformer.Form best = result.bestForm();
+        int bestIndex = forms.indexOf(best);
 
         System.out.println("\nЛР-4. Дистрибутивний закон");
         System.out.println("Паралельна форма ЛР-2: " + input.toInfixString());
         System.out.println("\nЗнайдено еквівалентних форм: " + forms.size());
 
         if (result.truncated()) {
-            System.out.println("Пошук обмежено: отримано частину множини форм.");
+            System.out.println("Досягнуто встановленого обмеження кількості форм.");
         }
 
-        printDistributiveForms(forms);
-
-        DistributiveTransformer.Form best = result.bestForm();
-        int bestNumber = forms.indexOf(best) + 1;
+        printDistributiveForms(forms, bestIndex);
+        int bestNumber = bestIndex + 1;
 
         System.out.println("\nОбрана форма: " + bestNumber);
         System.out.println("Вираз: " + best.root().toInfixString());
 
         if (bestNumber == 1) {
             System.out.println("Початкова форма є найкращою серед знайдених.");
-
-            printer.printSideBySide(List.of("Обрана форма ЛР-4"), List.of(best.root()), detailed);
-            return;
         }
 
-        List<String> titles = List.of("Паралельна форма ЛР-2", "Обрана форма ЛР-4");
-        List<ExpressionNode> roots = List.of(input, best.root());
+        List<String> titles = List.of("Паралельна форма ЛР-2", "Збалансоване дерево ЛР-3", "Обрана форма ЛР-4");
+        List<ExpressionNode> roots = List.of(input, balanced, best.root());
 
-        printer.printSideBySide(titles, roots, detailed);
-        printComparison(titles, roots);
+        printer.printSideBySide(titles, roots);
+        printComparison("Порівняння дерев:", "Етап", titles, roots, -1);
     }
 
-    private void printDistributiveForms(List<DistributiveTransformer.Form> forms) {
+    private void printDistributiveForms(List<DistributiveTransformer.Form> forms, int selectedIndex) {
         List<String> titles = new ArrayList<>();
         List<ExpressionNode> roots = new ArrayList<>();
 
         System.out.println();
+        printer.printTransformationLegend();
 
         for (int i = 0; i < forms.size(); i++) {
             DistributiveTransformer.Form form = forms.get(i);
@@ -195,21 +144,14 @@ public class Main {
             titles.add(title);
             roots.add(form.root());
 
-            System.out.println(title + ": " + form.root().toInfixString());
-
-            if (form.parentIndex() >= 0) {
-                System.out.printf("  Отримано з форми %d: %s%n", form.parentIndex() + 1, form.rule());
-            }
+            printer.printDistributiveForm(title, form, forms);
         }
 
-        printComparison("Порівняння еквівалентних форм:", "Форма", titles, roots);
+        printComparison("Порівняння еквівалентних форм:", "Форма", titles, roots, selectedIndex);
     }
 
-    private void printComparison(List<String> stages, List<ExpressionNode> roots) {
-        printComparison("Порівняння дерев:", "Етап", stages, roots);
-    }
-
-    private void printComparison(String title, String firstColumn, List<String> stages, List<ExpressionNode> roots) {
+    private void printComparison(String title, String firstColumn, List<String> stages,
+                                 List<ExpressionNode> roots, int selectedIndex) {
         String header = String.format(COMPARISON_FORMAT, firstColumn, "Операції", "Яруси", "Макс. ширина", "Дисбаланс ваг");
 
         System.out.println("\n" + title);
@@ -219,14 +161,20 @@ public class Main {
         for (int i = 0; i < roots.size(); i++) {
             ExpressionNode root = roots.get(i);
 
-            System.out.printf(
-                    COMPARISON_FORMAT + "%n",
+            String row = String.format(
+                    COMPARISON_FORMAT,
                     stages.get(i),
                     root.getOperationCount(),
                     root.getHeight(),
                     root.getWidth(),
                     root.getWeightImbalance()
             );
+
+            if (i == selectedIndex) {
+                row = ConsoleText.of(row + "  ← обрана").format(SELECTED_ROW_COLOR).ansi();
+            }
+
+            System.out.println(row);
         }
     }
 
