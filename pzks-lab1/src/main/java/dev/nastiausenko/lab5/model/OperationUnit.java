@@ -1,0 +1,19 @@
+package dev.nastiausenko.lab5.model;
+
+public record OperationUnit(OperationType type, int number, int duration) {
+    public OperationUnit {
+        if (type == null) {
+            throw new IllegalArgumentException("Тип операційного блока не задано");
+        }
+        if (number < 1) {
+            throw new IllegalArgumentException("Номер операційного блока має бути додатним");
+        }
+        if (duration < 1) {
+            throw new IllegalArgumentException("Тривалість операції має бути додатною");
+        }
+    }
+
+    public String getName() {
+        return type.getUnitPrefix() + number;
+    }
+}

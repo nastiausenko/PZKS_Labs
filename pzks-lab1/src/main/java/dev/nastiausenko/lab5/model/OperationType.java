@@ -1,0 +1,24 @@
+package dev.nastiausenko.lab5.model;
+
+public enum OperationType {
+    ADDITION("+", "ADD"),
+    SUBTRACTION("-", "SUB"),
+    MULTIPLICATION("*", "MUL"),
+    DIVISION("/", "DIV");
+
+    private final String symbol;
+    private final String unitPrefix;
+
+    OperationType(String symbol, String unitPrefix) {
+        this.symbol = symbol;
+        this.unitPrefix = unitPrefix;
+    }
+
+    public String getSymbol() {
+        return symbol;
+    }
+
+    public String getUnitPrefix() {
+        return unitPrefix;
+    }
+}

@@ -7,6 +7,8 @@ import dev.nastiausenko.lab2.ExpressionOptimizer;
 import dev.nastiausenko.lab2.ParallelTreeBuilder;
 import dev.nastiausenko.lab3.CommutativeTransformer;
 import dev.nastiausenko.lab4.DistributiveTransformer;
+import dev.nastiausenko.lab5.console.SystemConfigConsole;
+import dev.nastiausenko.lab5.model.SystemConfig;
 import dev.nastiausenko.lab1.lexer.Lexer;
 import dev.nastiausenko.lab1.lexer.LexicalError;
 import dev.nastiausenko.lab1.lexer.Token;
@@ -25,12 +27,17 @@ public class Main {
     private final Lexer lexer = new Lexer();
     private final SyntaxAnalyzer syntaxAnalyzer = new SyntaxAnalyzer();
     private final ExpressionTreePrinter printer = new ExpressionTreePrinter();
+    private SystemConfig systemConfig = new SystemConfig();
 
     public static void main(String[] args) {
         new Main().run();
     }
 
     private void run() {
+        SystemConfigConsole configConsole = new SystemConfigConsole(System.out);
+        System.out.println("ЛР-5: варіант 84");
+        configConsole.printHelp();
+
         try (Scanner scanner = new Scanner(System.in)) {
             while (true) {
                 System.out.print("> ");
@@ -40,12 +47,25 @@ public class Main {
                 }
 
                 String input = scanner.nextLine();
+                String command = input.trim();
 
-                if (input.equals("exit")) {
+                if (command.equals("exit")) {
                     break;
                 }
 
-                if (!input.isBlank()) {
+                if (command.equals(":config")) {
+                    systemConfig = configConsole.configure(scanner, systemConfig);
+                } else if (command.equals(":system")) {
+                    configConsole.printConfig(systemConfig);
+                } else if (command.equals(":reset")) {
+                    systemConfig = new SystemConfig();
+                    System.out.println("Відновлено конфігурацію варіанта 84.");
+                    configConsole.printConfig(systemConfig);
+                } else if (command.equals(":help")) {
+                    configConsole.printHelp();
+                } else if (command.startsWith(":")) {
+                    System.out.println("Невідома команда. Введіть :help для перегляду команд.");
+                } else if (!input.isBlank()) {
                     processExpression(input);
                 }
             }
