@@ -70,6 +70,8 @@ public class Main {
 
                 if (command.equals(":config")) {
                     systemConfig = configConsole.configure(scanner, systemConfig);
+                } else if (command.matches(":config\\s+.*")) {
+                    configConsole.edit(command, systemConfig);
                 } else if (command.equals(":system")) {
                     configConsole.printConfig(systemConfig);
                 } else if (command.equals(":reset")) {

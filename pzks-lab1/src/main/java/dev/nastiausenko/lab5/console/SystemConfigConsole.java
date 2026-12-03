@@ -4,6 +4,7 @@ import dev.nastiausenko.lab5.graph.OperationType;
 import dev.nastiausenko.lab5.config.SystemConfig;
 
 import java.io.PrintStream;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Scanner;
 
@@ -38,7 +39,7 @@ public class SystemConfigConsole {
                 return cancel(current);
             }
             Integer duration = readValue(scanner, type.getSymbol() + " Тривалість, такти",
-                    current.getDuration(type), 1);
+                    current.getDuration(type), type.minimumDuration());
             if (duration == null) {
                 return cancel(current);
             }
@@ -55,6 +56,32 @@ public class SystemConfigConsole {
             out.println("Помилка конфігурації: " + exception.getMessage());
             out.println("Конфігурацію не змінено.");
             return current;
+        }
+    }
+
+    public void edit(String command, SystemConfig config) {
+        String[] parts = command.split("\\s+");
+        if (parts.length != 4) {
+            out.println("Формат команди: :config <блок> <count|duration> <число>");
+            return;
+        }
+
+        try {
+            OperationType type = Arrays.stream(OperationType.values())
+                    .filter(candidate -> candidate.getUnitPrefix().equalsIgnoreCase(parts[1]))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Оберіть блок ADD, SUB, MUL, DIV або FUNC"));
+            int value = Integer.parseInt(parts[3]);
+            switch (parts[2]) {
+                case "count" -> config.setUnitCount(type, value);
+                case "duration" -> config.setDuration(type, value);
+                default -> throw new IllegalArgumentException("Оберіть параметр count або duration");
+            }
+            printConfig(config);
+        } catch (NumberFormatException exception) {
+            out.println("Введіть ціле число в межах типу int.");
+        } catch (IllegalArgumentException exception) {
+            out.println("Помилка конфігурації: " + exception.getMessage());
         }
     }
 
@@ -79,7 +106,7 @@ public class SystemConfigConsole {
             } catch (NumberFormatException ignored) {
             }
             out.println(minimum == 0
-                    ? "Введіть ціле невід'ємне число для кількості блоків."
+                    ? "Введіть ціле невід'ємне число."
                     : "Введіть ціле додатне число для тривалості операції.");
         }
     }
@@ -93,6 +120,8 @@ public class SystemConfigConsole {
         out.println("""
                 Команди:
                   :config — налаштувати кількості блоків і тривалості операцій
+                  :config func count 2 — змінити кількість блоків FUNC
+                  :config func duration 3 — змінити спільну тривалість функцій
                   :system — показати поточну конфігурацію
                   :reset  — відновити конфігурацію варіанта 84
                   :help   — показати команди

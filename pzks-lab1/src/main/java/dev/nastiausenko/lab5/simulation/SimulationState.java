@@ -2,6 +2,7 @@ package dev.nastiausenko.lab5.simulation;
 
 import dev.nastiausenko.lab5.graph.Operation;
 import dev.nastiausenko.lab5.graph.OperationGraph;
+import dev.nastiausenko.lab5.graph.OperationType;
 import dev.nastiausenko.lab5.config.SystemConfig;
 
 import java.util.HashMap;
@@ -12,6 +13,7 @@ import java.util.OptionalLong;
 
 public final class SimulationState {
     private final List<OperationUnit> units;
+    private final int functionDuration;
     private final Map<Integer, Operation> operations = new LinkedHashMap<>();
     private final Map<Integer, ScheduledOperation> executions = new LinkedHashMap<>();
     private final Map<OperationUnit, ScheduledOperation> activeByUnit = new HashMap<>();
@@ -19,6 +21,7 @@ public final class SimulationState {
 
     public SimulationState(OperationGraph graph, SystemConfig config) {
         units = config.createUnits();
+        functionDuration = config.getDuration(OperationType.FUNCTION);
         for (Operation operation : graph.operations()) {
             operations.put(operation.id(), operation);
         }
@@ -46,6 +49,22 @@ public final class SimulationState {
                 .toList();
     }
 
+    public void completeInstantFunctions() {
+        if (functionDuration != 0) {
+            return;
+        }
+
+        for (Operation operation : operations.values()) {
+            if (operation.type() == OperationType.FUNCTION && statusOf(operation) == OperationStatus.READY) {
+                executions.put(operation.id(), new ScheduledOperation(operation, null, currentTime, currentTime));
+            }
+        }
+    }
+
+    public boolean hasUnscheduledOperations() {
+        return executions.size() < operations.size();
+    }
+
     public boolean isUnitFree(OperationUnit unit) {
         if (unit == null || !units.contains(unit)) {
             throw new IllegalArgumentException("Блок не належить до конфігурації системи");
@@ -69,7 +88,9 @@ public final class SimulationState {
         long endTime = Math.addExact(currentTime, unit.duration());
         ScheduledOperation execution = new ScheduledOperation(operation, unit, currentTime, endTime);
         executions.put(operationId, execution);
-        activeByUnit.put(unit, execution);
+        if (endTime > currentTime) {
+            activeByUnit.put(unit, execution);
+        }
         return execution;
     }
 

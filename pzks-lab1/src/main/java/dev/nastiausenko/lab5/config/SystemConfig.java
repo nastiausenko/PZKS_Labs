@@ -36,17 +36,14 @@ public class SystemConfig {
         }
 
         for (OperationType type : OperationType.values()) {
-            Integer count = unitCounts.get(type);
-            Integer duration = durations.get(type);
+            Integer count = type == OperationType.FUNCTION ? unitCounts.getOrDefault(type, 0) : unitCounts.get(type);
+            Integer duration = type == OperationType.FUNCTION ? durations.getOrDefault(type, 0) : durations.get(type);
 
             if (count == null || count < 0) {
                 throw new IllegalArgumentException("Кількість блоків для " + type.getSymbol()
                         + " має бути невід'ємним числом");
             }
-            if (duration == null || duration < 1) {
-                throw new IllegalArgumentException("Тривалість операції " + type.getSymbol()
-                        + " має бути додатним числом");
-            }
+            validateDuration(type, duration);
 
             this.unitCounts.put(type, count);
             this.durations.put(type, duration);
@@ -78,9 +75,7 @@ public class SystemConfig {
 
     public void setDuration(OperationType type, int duration) {
         validateType(type);
-        if (duration < 1) {
-            throw new IllegalArgumentException("Тривалість операції має бути додатною");
-        }
+        validateDuration(type, duration);
         durations.put(type, duration);
     }
 
@@ -103,6 +98,13 @@ public class SystemConfig {
     private static void validateType(OperationType type) {
         if (type == null) {
             throw new IllegalArgumentException("Тип операції не задано");
+        }
+    }
+
+    private static void validateDuration(OperationType type, Integer duration) {
+        if (duration == null || duration < type.minimumDuration()) {
+            String range = type.minimumDuration() == 0 ? "невід'ємним" : "додатним";
+            throw new IllegalArgumentException("Тривалість операції " + type.getSymbol() + " має бути " + range + " числом");
         }
     }
 

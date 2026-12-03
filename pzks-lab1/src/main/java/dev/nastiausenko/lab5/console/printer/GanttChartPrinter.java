@@ -38,7 +38,8 @@ public final class GanttChartPrinter {
     public void print(SimulationResult result, PrintStream out) {
         out.println("\n" + style("Діаграма Ганта", AnsiFormat.BOLD));
         if (result.totalTime() == 0) {
-            out.println("Операцій для відображення немає.");
+            out.println(result.scheduledOperations().isEmpty()
+                    ? "Операцій для відображення немає." : "Усі операції завершилися за 0 тактів.");
             return;
         }
 
@@ -54,6 +55,9 @@ public final class GanttChartPrinter {
             rows.put(unit, new TreeMap<>());
         }
         for (ScheduledOperation execution : result.scheduledOperations()) {
+            if (execution.startTime() == execution.endTime()) {
+                continue;
+            }
             int start = columnIndices.get(execution.startTime());
             int end = columnIndices.get(execution.endTime());
             rows.get(execution.unit()).put(start, new Span(start, end, Operation.label(execution.operation().id())));
@@ -62,7 +66,7 @@ public final class GanttChartPrinter {
         if (result.totalTime() > MAX_INDIVIDUAL_TICKS) {
             out.println("Сусідні такти зі сталим розкладом показано як діапазони.");
         }
-        printLegend(out);
+        printLegend(out, result.units().stream().anyMatch(unit -> unit.type() == OperationType.FUNCTION));
         int labelWidth = rows.keySet().stream().mapToInt(unit -> unit.getName().length()).max().orElse(0);
         labelWidth = Math.max("Такт".length(), labelWidth) + 2;
         int cellWidth = cellWidth(result, columns);
@@ -87,8 +91,10 @@ public final class GanttChartPrinter {
         TreeSet<Long> boundaries = new TreeSet<>();
         boundaries.add(result.totalTime());
         for (ScheduledOperation execution : result.scheduledOperations()) {
-            boundaries.add(execution.startTime());
-            boundaries.add(execution.endTime());
+            if (execution.startTime() < execution.endTime()) {
+                boundaries.add(execution.startTime());
+                boundaries.add(execution.endTime());
+            }
         }
         long start = 0;
         for (long end : boundaries) {
@@ -152,12 +158,15 @@ public final class GanttChartPrinter {
         out.println(style(horizontal + "┴" + "─".repeat(cellWidth * columns.size()), GRID));
     }
 
-    private void printLegend(PrintStream out) {
+    private void printLegend(PrintStream out, boolean hasFunctionUnits) {
         if (useColor) {
             out.print(bar(" + ", OperationType.ADDITION) + " додавання   "
                     + bar(" - ", OperationType.SUBTRACTION) + " віднімання   "
                     + bar(" * ", OperationType.MULTIPLICATION) + " множення   "
                     + bar(" / ", OperationType.DIVISION) + " ділення   ");
+            if (hasFunctionUnits) {
+                out.print(bar(" FUNC ", OperationType.FUNCTION) + " функції   ");
+            }
         }
         out.println(style(IDLE, GRID) + " простій");
     }

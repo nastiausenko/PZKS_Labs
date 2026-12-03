@@ -2,7 +2,6 @@ package dev.nastiausenko.lab5.scheduler;
 
 import dev.nastiausenko.lab5.graph.Operation;
 import dev.nastiausenko.lab5.graph.OperationGraph;
-import dev.nastiausenko.lab5.simulation.OperationUnit;
 import dev.nastiausenko.lab5.simulation.SimulationResult;
 import dev.nastiausenko.lab5.simulation.SimulationState;
 import dev.nastiausenko.lab5.config.SystemConfig;
@@ -16,31 +15,27 @@ final class ListScheduler {
 
     static SimulationResult schedule(OperationGraph graph, SystemConfig config, Comparator<Operation> priority) {
         for (Operation operation : graph.operations()) {
-            if (config.getUnitCount(operation.type()) == 0) {
+            if (config.getDuration(operation.type()) > 0 && config.getUnitCount(operation.type()) == 0) {
                 throw new IllegalArgumentException("Немає блока для операції " + Operation.label(operation.id())
                         + " (" + operation.type().getSymbol() + ")");
             }
         }
 
         SimulationState state = new SimulationState(graph, config);
-        int remainingToStart = graph.operations().size();
         while (true) {
+            state.completeInstantFunctions();
             List<Operation> ready = state.readyOperations().stream()
                     .sorted(priority)
                     .toList();
             for (Operation operation : ready) {
-                OperationUnit unit = state.units().stream()
+                state.units().stream()
                         .filter(candidate -> candidate.type() == operation.type() && state.isUnitFree(candidate))
-                        .findFirst().orElse(null);
-                if (unit != null) {
-                    state.startOperation(operation.id(), unit);
-                    remainingToStart--;
-                }
+                        .findFirst().ifPresent(unit -> state.startOperation(operation.id(), unit));
             }
 
             OptionalLong nextCompletion = state.nextCompletionTime();
             if (nextCompletion.isEmpty()) {
-                if (remainingToStart != 0) {
+                if (state.hasUnscheduledOperations()) {
                     throw new IllegalStateException("Моделювання зупинилося до завершення всіх операцій");
                 }
                 return new SimulationResult(state.units(), state.scheduledOperations(), state.currentTime());

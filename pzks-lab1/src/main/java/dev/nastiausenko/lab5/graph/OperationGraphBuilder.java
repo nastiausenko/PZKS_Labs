@@ -17,8 +17,10 @@ public class OperationGraphBuilder {
 
     private Operand visit(ExpressionNode node, List<Operation> operations) {
         if (node.getType() == TokenType.FUNCTION) {
-            throw new IllegalArgumentException("Функція '" + node.getValue() + "' на позиції " + node.getPosition()
-                    + " не підтримується системою 84: для неї немає операційного блока.");
+            List<Operand> arguments = node.getChildren().stream().map(child -> visit(child, operations)).toList();
+            int id = operations.size() + 1;
+            operations.add(new Operation(id, OperationType.FUNCTION, node.getValue(), arguments));
+            return new Operand.Result(id);
         }
         if (node.isLeaf() && (node.getType() == TokenType.NUMBER
                 || node.getType() == TokenType.IDENTIFIER || node.getType() == TokenType.CONSTANT)) {

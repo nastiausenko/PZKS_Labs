@@ -4,7 +4,8 @@ public enum OperationType {
     ADDITION("+", "ADD"),
     SUBTRACTION("-", "SUB"),
     MULTIPLICATION("*", "MUL"),
-    DIVISION("/", "DIV");
+    DIVISION("/", "DIV"),
+    FUNCTION("FUNC", "FUNC");
 
     private final String symbol;
     private final String unitPrefix;
@@ -20,5 +21,9 @@ public enum OperationType {
 
     public String getUnitPrefix() {
         return unitPrefix;
+    }
+
+    public int minimumDuration() {
+        return this == FUNCTION ? 0 : 1;
     }
 }

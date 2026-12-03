@@ -83,7 +83,8 @@ public class OperationGraphPrinter {
         Map<Integer, MutableNode> nodes = new LinkedHashMap<>();
         for (Operation operation : graph.operations()) {
             String name = Operation.label(operation.id());
-            String weight = config.getDuration(operation.type()) + "[" + operation.type().getSymbol() + "]";
+            String symbol = operation.type() == OperationType.FUNCTION ? operation.functionName() : operation.type().getSymbol();
+            String weight = config.getDuration(operation.type()) + "[" + symbol + "]";
             MutableNode node = mutNode(name).add(Label.of(name + "\n" + weight),
                     Color.rgb(color(operation.type())).fill());
             nodes.put(operation.id(), node);
@@ -101,6 +102,7 @@ public class OperationGraphPrinter {
             case SUBTRACTION -> "ffedd5";
             case MULTIPLICATION -> "dcfce7";
             case DIVISION -> "ede9fe";
+            case FUNCTION -> "cffafe";
         };
     }
 }

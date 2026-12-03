@@ -7,7 +7,8 @@ enum OperationColor {
     BLUE(AnsiFormat.BRIGHT_BLUE, AnsiFormat.BG_BRIGHT_BLUE),
     YELLOW(AnsiFormat.BRIGHT_YELLOW, AnsiFormat.BG_BRIGHT_YELLOW),
     GREEN(AnsiFormat.BRIGHT_GREEN, AnsiFormat.BG_BRIGHT_GREEN),
-    MAGENTA(AnsiFormat.BRIGHT_MAGENTA, AnsiFormat.BG_BRIGHT_MAGENTA);
+    MAGENTA(AnsiFormat.BRIGHT_MAGENTA, AnsiFormat.BG_BRIGHT_MAGENTA),
+    CYAN(AnsiFormat.BRIGHT_CYAN, AnsiFormat.BG_BRIGHT_CYAN);
 
     private final AnsiFormat foreground;
     private final AnsiFormat background;
@@ -22,6 +23,7 @@ enum OperationColor {
             case SUBTRACTION -> YELLOW;
             case MULTIPLICATION -> GREEN;
             case DIVISION -> MAGENTA;
+            case FUNCTION -> CYAN;
         };
     }
 

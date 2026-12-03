@@ -10,8 +10,8 @@ public record OperationUnit(OperationType type, int number, int duration) {
         if (number < 1) {
             throw new IllegalArgumentException("Номер операційного блока має бути додатним");
         }
-        if (duration < 1) {
-            throw new IllegalArgumentException("Тривалість операції має бути додатною");
+        if (duration < type.minimumDuration()) {
+            throw new IllegalArgumentException("Недопустима тривалість операції " + type.getSymbol());
         }
     }
 

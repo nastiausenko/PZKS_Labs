@@ -25,7 +25,9 @@ public record PerformanceMetrics(long sequentialTime, long parallelTime, long cr
             long duration = execution.endTime() - execution.startTime();
             sequential += duration;
             durations.put(execution.operation().id(), duration);
-            busyTimes.merge(execution.unit(), duration, Long::sum);
+            if (execution.unit() != null) {
+                busyTimes.merge(execution.unit(), duration, Long::sum);
+            }
         }
 
         List<UnitLoad> loads = result.units().stream()
