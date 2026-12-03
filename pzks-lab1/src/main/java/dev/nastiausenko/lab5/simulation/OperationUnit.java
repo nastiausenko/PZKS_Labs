@@ -1,4 +1,6 @@
-package dev.nastiausenko.lab5.model;
+package dev.nastiausenko.lab5.simulation;
+
+import dev.nastiausenko.lab5.graph.OperationType;
 
 public record OperationUnit(OperationType type, int number, int duration) {
     public OperationUnit {

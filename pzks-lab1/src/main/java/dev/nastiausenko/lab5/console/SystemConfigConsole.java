@@ -1,7 +1,7 @@
 package dev.nastiausenko.lab5.console;
 
-import dev.nastiausenko.lab5.model.OperationType;
-import dev.nastiausenko.lab5.model.SystemConfig;
+import dev.nastiausenko.lab5.graph.OperationType;
+import dev.nastiausenko.lab5.config.SystemConfig;
 
 import java.io.PrintStream;
 import java.util.EnumMap;

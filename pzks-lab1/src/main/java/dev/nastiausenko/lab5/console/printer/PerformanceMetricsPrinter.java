@@ -1,9 +1,9 @@
-package dev.nastiausenko.lab5.printer;
+package dev.nastiausenko.lab5.console.printer;
 
-import dev.nastiausenko.lab5.model.OperationGraph;
-import dev.nastiausenko.lab5.model.PerformanceMetrics;
-import dev.nastiausenko.lab5.model.SimulationResult;
-import dev.nastiausenko.lab5.model.SystemConfig;
+import dev.nastiausenko.lab5.graph.OperationGraph;
+import dev.nastiausenko.lab5.simulation.PerformanceMetrics;
+import dev.nastiausenko.lab5.simulation.SimulationResult;
+import dev.nastiausenko.lab5.config.SystemConfig;
 import hu.webarticum.treeprinter.text.AnsiFormat;
 import hu.webarticum.treeprinter.text.ConsoleText;
 import hu.webarticum.treeprinter.text.TextUtil;

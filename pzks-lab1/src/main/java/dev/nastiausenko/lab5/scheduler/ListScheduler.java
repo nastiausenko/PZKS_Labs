@@ -1,11 +1,11 @@
 package dev.nastiausenko.lab5.scheduler;
 
-import dev.nastiausenko.lab5.model.Operation;
-import dev.nastiausenko.lab5.model.OperationGraph;
-import dev.nastiausenko.lab5.model.OperationUnit;
-import dev.nastiausenko.lab5.model.SimulationResult;
-import dev.nastiausenko.lab5.model.SimulationState;
-import dev.nastiausenko.lab5.model.SystemConfig;
+import dev.nastiausenko.lab5.graph.Operation;
+import dev.nastiausenko.lab5.graph.OperationGraph;
+import dev.nastiausenko.lab5.simulation.OperationUnit;
+import dev.nastiausenko.lab5.simulation.SimulationResult;
+import dev.nastiausenko.lab5.simulation.SimulationState;
+import dev.nastiausenko.lab5.config.SystemConfig;
 
 import java.util.Comparator;
 import java.util.List;

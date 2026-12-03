@@ -1,4 +1,4 @@
-package dev.nastiausenko.lab5.model;
+package dev.nastiausenko.lab5.simulation;
 
 public enum OperationStatus {
     WAITING,

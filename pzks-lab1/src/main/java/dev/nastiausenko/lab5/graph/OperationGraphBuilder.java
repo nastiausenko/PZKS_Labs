@@ -2,10 +2,6 @@ package dev.nastiausenko.lab5.graph;
 
 import dev.nastiausenko.expression.ExpressionNode;
 import dev.nastiausenko.lab1.lexer.TokenType;
-import dev.nastiausenko.lab5.model.Operand;
-import dev.nastiausenko.lab5.model.Operation;
-import dev.nastiausenko.lab5.model.OperationGraph;
-import dev.nastiausenko.lab5.model.OperationType;
 
 import java.util.ArrayList;
 import java.util.List;

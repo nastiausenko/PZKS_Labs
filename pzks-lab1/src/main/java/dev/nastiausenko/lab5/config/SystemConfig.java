@@ -1,4 +1,7 @@
-package dev.nastiausenko.lab5.model;
+package dev.nastiausenko.lab5.config;
+
+import dev.nastiausenko.lab5.graph.OperationType;
+import dev.nastiausenko.lab5.simulation.OperationUnit;
 
 import java.util.ArrayList;
 import java.util.EnumMap;

@@ -1,6 +1,6 @@
-package dev.nastiausenko.lab5.printer;
+package dev.nastiausenko.lab5.console.printer;
 
-import dev.nastiausenko.lab5.model.OperationType;
+import dev.nastiausenko.lab5.graph.OperationType;
 import hu.webarticum.treeprinter.text.AnsiFormat;
 
 enum OperationColor {

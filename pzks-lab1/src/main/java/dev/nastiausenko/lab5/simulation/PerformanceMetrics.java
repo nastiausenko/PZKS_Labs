@@ -1,4 +1,8 @@
-package dev.nastiausenko.lab5.model;
+package dev.nastiausenko.lab5.simulation;
+
+import dev.nastiausenko.lab5.graph.Operation;
+import dev.nastiausenko.lab5.graph.OperationGraph;
+import dev.nastiausenko.lab5.config.SystemConfig;
 
 import java.math.BigInteger;
 import java.util.HashMap;

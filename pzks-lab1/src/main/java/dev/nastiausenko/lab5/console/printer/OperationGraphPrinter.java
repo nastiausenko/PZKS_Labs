@@ -1,9 +1,9 @@
-package dev.nastiausenko.lab5.printer;
+package dev.nastiausenko.lab5.console.printer;
 
-import dev.nastiausenko.lab5.model.Operation;
-import dev.nastiausenko.lab5.model.OperationGraph;
-import dev.nastiausenko.lab5.model.OperationType;
-import dev.nastiausenko.lab5.model.SystemConfig;
+import dev.nastiausenko.lab5.graph.Operation;
+import dev.nastiausenko.lab5.graph.OperationGraph;
+import dev.nastiausenko.lab5.graph.OperationType;
+import dev.nastiausenko.lab5.config.SystemConfig;
 import guru.nidi.graphviz.attribute.Color;
 import guru.nidi.graphviz.attribute.Font;
 import guru.nidi.graphviz.attribute.Label;

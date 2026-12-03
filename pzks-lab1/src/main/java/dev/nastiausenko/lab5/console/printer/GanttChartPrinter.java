@@ -1,10 +1,10 @@
-package dev.nastiausenko.lab5.printer;
+package dev.nastiausenko.lab5.console.printer;
 
-import dev.nastiausenko.lab5.model.Operation;
-import dev.nastiausenko.lab5.model.OperationType;
-import dev.nastiausenko.lab5.model.OperationUnit;
-import dev.nastiausenko.lab5.model.ScheduledOperation;
-import dev.nastiausenko.lab5.model.SimulationResult;
+import dev.nastiausenko.lab5.graph.Operation;
+import dev.nastiausenko.lab5.graph.OperationType;
+import dev.nastiausenko.lab5.simulation.OperationUnit;
+import dev.nastiausenko.lab5.simulation.ScheduledOperation;
+import dev.nastiausenko.lab5.simulation.SimulationResult;
 import hu.webarticum.treeprinter.text.AnsiFormat;
 import hu.webarticum.treeprinter.text.ConsoleText;
 
