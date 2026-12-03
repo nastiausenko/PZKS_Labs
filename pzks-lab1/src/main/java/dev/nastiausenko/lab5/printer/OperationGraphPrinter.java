@@ -63,8 +63,8 @@ public class OperationGraphPrinter {
         Path svg = directory.resolve("operation-graph-compact.svg");
         MutableGraph model = toGraphviz(graph, config);
 
-        Graphviz.useEngine(new GraphvizCmdLineEngine().timeout(20, TimeUnit.SECONDS));
-        try {
+        try (var engine = new GraphvizCmdLineEngine()) {
+            Graphviz.useEngine(engine.timeout(20, TimeUnit.SECONDS));
             Graphviz.fromGraph(model).render(Format.SVG).toFile(svg.toFile());
         } finally {
             Graphviz.releaseEngine();
@@ -75,7 +75,9 @@ public class OperationGraphPrinter {
     private MutableGraph toGraphviz(OperationGraph graph, SystemConfig config) {
         MutableGraph model = mutGraph().setDirected(true);
         model.graphAttrs().add(Rank.dir(Rank.RankDir.TOP_TO_BOTTOM));
-        model.nodeAttrs().add(Font.name("Arial"), Font.size(13), Shape.CIRCLE, Style.FILLED, Color.rgb("475569"));
+        var nodeAttributes = model.nodeAttrs();
+        nodeAttributes.add(Font.name("Arial"), Font.size(13));
+        nodeAttributes.add(Shape.CIRCLE, Style.FILLED, Color.rgb("475569"));
         model.linkAttrs().add(Color.rgb("64748b"));
 
         Map<Integer, MutableNode> nodes = new LinkedHashMap<>();
