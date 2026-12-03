@@ -10,7 +10,6 @@ import hu.webarticum.treeprinter.text.ConsoleText;
 
 import java.io.PrintStream;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,8 +23,7 @@ public final class GanttChartPrinter {
     private static final int CONSOLE_WIDTH = 90;
     private static final String IDLE = "—";
     private static final AnsiFormat GRID = AnsiFormat.BRIGHT_BLACK;
-    private static final AnsiFormat BAR_TEXT = AnsiFormat.BLACK.compose(AnsiFormat.BOLD);
-    private static final AnsiFormat LIGHT_BAR_TEXT = AnsiFormat.BRIGHT_WHITE.compose(AnsiFormat.BOLD);
+    private static final AnsiFormat BAR_TEXT = AnsiFormat.BLACK;
 
     private final boolean useColor;
 
@@ -55,15 +53,10 @@ public final class GanttChartPrinter {
         for (OperationUnit unit : result.units()) {
             rows.put(unit, new TreeMap<>());
         }
-        List<ScheduledOperation> executions = result.scheduledOperations().stream()
-                .sorted(Comparator.comparingLong(ScheduledOperation::startTime)).toList();
-        for (ScheduledOperation execution : executions) {
+        for (ScheduledOperation execution : result.scheduledOperations()) {
             int start = columnIndices.get(execution.startTime());
             int end = columnIndices.get(execution.endTime());
-            var row = rows.get(execution.unit());
-            var previous = row.lastEntry();
-            boolean darker = previous != null && previous.getValue().end() == start && !previous.getValue().darker();
-            row.put(start, new Span(start, end, Operation.label(execution.operation().id()), darker));
+            rows.get(execution.unit()).put(start, new Span(start, end, Operation.label(execution.operation().id())));
         }
 
         if (result.totalTime() > MAX_INDIVIDUAL_TICKS) {
@@ -143,7 +136,14 @@ public final class GanttChartPrinter {
                 } else {
                     Span span = entry.getValue();
                     int end = Math.min(span.end(), sectionEnd);
-                    out.print(bar(span.segment(column, end, cellWidth), unit.type(), span.darker()));
+                    String segment = span.segment(column, end, cellWidth);
+                    if (column == span.start()) {
+                        var previous = row.getValue().lowerEntry(column);
+                        if (previous != null && previous.getValue().end() == column) {
+                            segment = "│" + segment.substring(1);
+                        }
+                    }
+                    out.print(bar(segment, unit.type()));
                     column = end;
                 }
             }
@@ -154,18 +154,16 @@ public final class GanttChartPrinter {
 
     private void printLegend(PrintStream out) {
         if (useColor) {
-            out.print(bar(" + ", OperationType.ADDITION, false) + " додавання   "
-                    + bar(" - ", OperationType.SUBTRACTION, false) + " віднімання   "
-                    + bar(" * ", OperationType.MULTIPLICATION, false) + " множення   "
-                    + bar(" / ", OperationType.DIVISION, false) + " ділення   ");
+            out.print(bar(" + ", OperationType.ADDITION) + " додавання   "
+                    + bar(" - ", OperationType.SUBTRACTION) + " віднімання   "
+                    + bar(" * ", OperationType.MULTIPLICATION) + " множення   "
+                    + bar(" / ", OperationType.DIVISION) + " ділення   ");
         }
         out.println(style(IDLE, GRID) + " простій");
     }
 
-    private String bar(String text, OperationType type, boolean darker) {
-        AnsiFormat background = OperationColor.forType(type).background(darker);
-        AnsiFormat foreground = darker && type != OperationType.SUBTRACTION ? LIGHT_BAR_TEXT : BAR_TEXT;
-        return style(text, background.compose(foreground));
+    private String bar(String text, OperationType type) {
+        return style(text, OperationColor.forType(type).background().compose(BAR_TEXT));
     }
 
     private String style(String text, AnsiFormat format) {
@@ -178,7 +176,7 @@ public final class GanttChartPrinter {
         return padding.repeat(leading) + text + padding.repeat(available - leading);
     }
 
-    private record Span(int start, int end, String label, boolean darker) {
+    private record Span(int start, int end, String label) {
         String segment(int from, int to, int cellWidth) {
             int width = (to - from) * cellWidth;
             int middle = start + (end - start - 1) / 2;

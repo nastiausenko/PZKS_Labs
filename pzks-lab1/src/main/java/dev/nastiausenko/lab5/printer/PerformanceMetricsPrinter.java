@@ -19,6 +19,27 @@ public final class PerformanceMetricsPrinter {
     private static final String UNDEFINED = "—";
     private final boolean useColor = System.getenv().getOrDefault("NO_COLOR", "").isEmpty();
 
+    public void printComparison(long basicTime, long criticalPathTime, PrintStream out) {
+        long difference = basicTime - criticalPathTime;
+        String timeChange = ticks(Math.abs(difference));
+        String percentChange = basicTime == 0 ? UNDEFINED : percent(Math.abs(difference) / (double) basicTime);
+        String timeHeader = "Час, такти";
+        int labelWidth = 27;
+        int valueWidth = Math.max(Long.toString(Math.max(basicTime, criticalPathTime)).length(),
+                Math.max(timeHeader.length(), Math.max(timeChange.length(), percentChange.length())));
+        String rowFormat = "%-" + labelWidth + "s   %" + valueWidth + "s";
+        String separator = "─".repeat(labelWidth + 3 + valueWidth);
+
+        out.println("\n" + color("Порівняння алгоритмів планування", AnsiFormat.BOLD));
+        out.println(separator);
+        out.println(rowFormat.formatted("Алгоритм", timeHeader));
+        out.println(rowFormat.formatted("Базовий (за ID)", basicTime));
+        out.println(rowFormat.formatted("За критичним шляхом", criticalPathTime));
+        out.println(separator);
+        out.println(rowFormat.formatted(difference < 0 ? "Збільшення часу" : "Скорочення часу", timeChange));
+        out.println(rowFormat.formatted(difference < 0 ? "Погіршення" : "Покращення", percentChange));
+    }
+
     public void print(PerformanceMetrics metrics, PrintStream out) {
         List<String> performance = performanceLines(metrics);
         List<String> loads = loadLines(metrics);

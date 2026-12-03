@@ -17,6 +17,7 @@ import dev.nastiausenko.lab5.printer.GanttChartPrinter;
 import dev.nastiausenko.lab5.printer.OperationGraphPrinter;
 import dev.nastiausenko.lab5.printer.PerformanceMetricsPrinter;
 import dev.nastiausenko.lab5.scheduler.BasicOperationScheduler;
+import dev.nastiausenko.lab5.scheduler.CriticalPathScheduler;
 import dev.nastiausenko.lab5.scheduler.OperationScheduler;
 import guru.nidi.graphviz.engine.GraphvizException;
 import dev.nastiausenko.lab1.lexer.Lexer;
@@ -36,7 +37,8 @@ public class Main {
     private final Lexer lexer = new Lexer();
     private final SyntaxAnalyzer syntaxAnalyzer = new SyntaxAnalyzer();
     private final ExpressionTreePrinter printer = new ExpressionTreePrinter();
-    private final OperationScheduler scheduler = new BasicOperationScheduler();
+    private final OperationScheduler basicScheduler = new BasicOperationScheduler();
+    private final OperationScheduler criticalPathScheduler = new CriticalPathScheduler();
     private SystemConfig systemConfig = new SystemConfig();
 
     public static void main(String[] args) {
@@ -122,9 +124,18 @@ public class Main {
 
     private void printSchedule(OperationGraph graph) {
         try {
-            SimulationResult result = scheduler.schedule(graph, systemConfig);
+            SimulationResult basic = basicScheduler.schedule(graph, systemConfig);
+            SimulationResult criticalPath = criticalPathScheduler.schedule(graph, systemConfig);
+            boolean criticalPathFaster = criticalPath.totalTime() < basic.totalTime();
+            SimulationResult result = criticalPathFaster ? criticalPath : basic;
+
+            PerformanceMetricsPrinter metricsPrinter = new PerformanceMetricsPrinter();
+            metricsPrinter.printComparison(basic.totalTime(), criticalPath.totalTime(), System.out);
+            System.out.println("Для діаграми обрано " + (criticalPathFaster
+                    ? "розклад за критичним шляхом." : "базовий розклад."));
+
             new GanttChartPrinter().print(result, System.out);
-            new PerformanceMetricsPrinter().print(PerformanceMetrics.calculate(graph, result), System.out);
+            metricsPrinter.print(PerformanceMetrics.calculate(graph, result), System.out);
         } catch (IllegalArgumentException exception) {
             System.out.println("\nНе вдалося спланувати виконання: " + exception.getMessage());
         }
