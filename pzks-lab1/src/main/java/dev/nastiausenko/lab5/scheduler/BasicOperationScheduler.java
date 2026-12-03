@@ -42,7 +42,7 @@ public final class BasicOperationScheduler implements OperationScheduler {
                 if (remainingToStart != 0) {
                     throw new IllegalStateException("Моделювання зупинилося до завершення всіх операцій");
                 }
-                return new SimulationResult(state.scheduledOperations(), state.currentTime());
+                return new SimulationResult(state.units(), state.scheduledOperations(), state.currentTime());
             }
             state.advanceTo(nextCompletion.getAsLong());
         }

@@ -12,6 +12,7 @@ import dev.nastiausenko.lab5.graph.OperationGraphBuilder;
 import dev.nastiausenko.lab5.model.OperationGraph;
 import dev.nastiausenko.lab5.model.SimulationResult;
 import dev.nastiausenko.lab5.model.SystemConfig;
+import dev.nastiausenko.lab5.printer.GanttChartPrinter;
 import dev.nastiausenko.lab5.printer.OperationGraphPrinter;
 import dev.nastiausenko.lab5.scheduler.BasicOperationScheduler;
 import dev.nastiausenko.lab5.scheduler.OperationScheduler;
@@ -106,7 +107,7 @@ public class Main {
             OperationGraph graph = new OperationGraphBuilder().build(parallel);
             OperationGraphPrinter graphPrinter = new OperationGraphPrinter();
             graphPrinter.printTable(graph, System.out);
-            printExecutionTime(graph);
+            printSchedule(graph);
             Path svg = graphPrinter.save(graph, systemConfig, Path.of("build/lab5"));
             System.out.println("\nГраф залежностей збережено: " + svg.toAbsolutePath());
         } catch (IllegalArgumentException exception) {
@@ -117,9 +118,10 @@ public class Main {
         }
     }
 
-    private void printExecutionTime(OperationGraph graph) {
+    private void printSchedule(OperationGraph graph) {
         try {
             SimulationResult result = scheduler.schedule(graph, systemConfig);
+            new GanttChartPrinter().print(result, System.out);
             System.out.printf("%nЧас виконання (такти): %d%n", result.totalTime());
         } catch (IllegalArgumentException exception) {
             System.out.println("\nНе вдалося спланувати виконання: " + exception.getMessage());
