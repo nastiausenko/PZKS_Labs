@@ -10,10 +10,12 @@ import dev.nastiausenko.lab4.DistributiveTransformer;
 import dev.nastiausenko.lab5.console.SystemConfigConsole;
 import dev.nastiausenko.lab5.graph.OperationGraphBuilder;
 import dev.nastiausenko.lab5.model.OperationGraph;
+import dev.nastiausenko.lab5.model.PerformanceMetrics;
 import dev.nastiausenko.lab5.model.SimulationResult;
 import dev.nastiausenko.lab5.model.SystemConfig;
 import dev.nastiausenko.lab5.printer.GanttChartPrinter;
 import dev.nastiausenko.lab5.printer.OperationGraphPrinter;
+import dev.nastiausenko.lab5.printer.PerformanceMetricsPrinter;
 import dev.nastiausenko.lab5.scheduler.BasicOperationScheduler;
 import dev.nastiausenko.lab5.scheduler.OperationScheduler;
 import guru.nidi.graphviz.engine.GraphvizException;
@@ -122,7 +124,7 @@ public class Main {
         try {
             SimulationResult result = scheduler.schedule(graph, systemConfig);
             new GanttChartPrinter().print(result, System.out);
-            System.out.printf("%nЧас виконання (такти): %d%n", result.totalTime());
+            new PerformanceMetricsPrinter().print(PerformanceMetrics.calculate(graph, result), System.out);
         } catch (IllegalArgumentException exception) {
             System.out.println("\nНе вдалося спланувати виконання: " + exception.getMessage());
         }
