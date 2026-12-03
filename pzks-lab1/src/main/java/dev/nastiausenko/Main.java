@@ -10,8 +10,11 @@ import dev.nastiausenko.lab4.DistributiveTransformer;
 import dev.nastiausenko.lab5.console.SystemConfigConsole;
 import dev.nastiausenko.lab5.graph.OperationGraphBuilder;
 import dev.nastiausenko.lab5.model.OperationGraph;
+import dev.nastiausenko.lab5.model.SimulationResult;
 import dev.nastiausenko.lab5.model.SystemConfig;
 import dev.nastiausenko.lab5.printer.OperationGraphPrinter;
+import dev.nastiausenko.lab5.scheduler.BasicOperationScheduler;
+import dev.nastiausenko.lab5.scheduler.OperationScheduler;
 import guru.nidi.graphviz.engine.GraphvizException;
 import dev.nastiausenko.lab1.lexer.Lexer;
 import dev.nastiausenko.lab1.lexer.LexicalError;
@@ -30,6 +33,7 @@ public class Main {
     private final Lexer lexer = new Lexer();
     private final SyntaxAnalyzer syntaxAnalyzer = new SyntaxAnalyzer();
     private final ExpressionTreePrinter printer = new ExpressionTreePrinter();
+    private final OperationScheduler scheduler = new BasicOperationScheduler();
     private SystemConfig systemConfig = new SystemConfig();
 
     public static void main(String[] args) {
@@ -102,6 +106,7 @@ public class Main {
             OperationGraph graph = new OperationGraphBuilder().build(parallel);
             OperationGraphPrinter graphPrinter = new OperationGraphPrinter();
             graphPrinter.printTable(graph, System.out);
+            printExecutionTime(graph);
             Path svg = graphPrinter.save(graph, systemConfig, Path.of("build/lab5"));
             System.out.println("\nГраф залежностей збережено: " + svg.toAbsolutePath());
         } catch (IllegalArgumentException exception) {
@@ -109,6 +114,15 @@ public class Main {
         } catch (IOException | GraphvizException exception) {
             System.out.println("Не вдалося зберегти SVG графа: " + exception.getMessage());
             System.out.println("Для візуалізації потрібна команда Graphviz dot у PATH.");
+        }
+    }
+
+    private void printExecutionTime(OperationGraph graph) {
+        try {
+            SimulationResult result = scheduler.schedule(graph, systemConfig);
+            System.out.printf("%nЧас виконання (такти): %d%n", result.totalTime());
+        } catch (IllegalArgumentException exception) {
+            System.out.println("\nНе вдалося спланувати виконання: " + exception.getMessage());
         }
     }
 
