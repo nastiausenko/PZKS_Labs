@@ -1,6 +1,9 @@
 package dev.nastiausenko.lab5.printer;
 
+import dev.nastiausenko.lab5.model.OperationGraph;
 import dev.nastiausenko.lab5.model.PerformanceMetrics;
+import dev.nastiausenko.lab5.model.SimulationResult;
+import dev.nastiausenko.lab5.model.SystemConfig;
 import hu.webarticum.treeprinter.text.AnsiFormat;
 import hu.webarticum.treeprinter.text.ConsoleText;
 import hu.webarticum.treeprinter.text.TextUtil;
@@ -17,6 +20,7 @@ public final class PerformanceMetricsPrinter {
     private static final String BUSY_HEADER = "Зайнято, такти";
     private static final String IDLE_HEADER = "Простій, такти";
     private static final String UNDEFINED = "—";
+    private static final String SPEEDUP_FORMAT = "%.2f×";
     private final boolean useColor = System.getenv().getOrDefault("NO_COLOR", "").isEmpty();
 
     public void printComparison(long basicTime, long criticalPathTime, PrintStream out) {
@@ -32,12 +36,60 @@ public final class PerformanceMetricsPrinter {
 
         out.println("\n" + color("Порівняння алгоритмів планування", AnsiFormat.BOLD));
         out.println(separator);
-        out.println(rowFormat.formatted("Алгоритм", timeHeader));
-        out.println(rowFormat.formatted("Базовий (за ID)", basicTime));
-        out.println(rowFormat.formatted("За критичним шляхом", criticalPathTime));
+        out.printf((rowFormat) + "%n", "Алгоритм", timeHeader);
+        out.printf((rowFormat) + "%n", "Базовий (за ID)", basicTime);
+        out.printf((rowFormat) + "%n", "За критичним шляхом", criticalPathTime);
         out.println(separator);
-        out.println(rowFormat.formatted(difference < 0 ? "Збільшення часу" : "Скорочення часу", timeChange));
-        out.println(rowFormat.formatted(difference < 0 ? "Погіршення" : "Покращення", percentChange));
+        out.printf((rowFormat) + "%n", difference < 0 ? "Збільшення часу" : "Скорочення часу", timeChange);
+        out.printf((rowFormat) + "%n", difference < 0 ? "Погіршення" : "Покращення", percentChange);
+    }
+
+    public void printFormComparison(List<FormSimulation> forms, SystemConfig config, PrintStream out) {
+        String[] columns = {"Форма", "Операцій", "Крит. шлях", "T1", "Tp", "Прискорення", "Ефективність"};
+        List<String[]> rows = forms.stream().map(form -> formComparisonRow(form, config)).toList();
+        StringBuilder format = new StringBuilder("%-" + columns[0].length() + "s");
+        for (int column = 1; column < columns.length; column++) {
+            int width = Math.max(4, columns[column].length());
+            for (String[] row : rows) {
+                width = Math.max(width, row[column].length());
+            }
+            format.append("   %").append(width).append('s');
+        }
+        String rowFormat = format.toString();
+        String header = rowFormat.formatted((Object[]) columns);
+        String separator = "─".repeat(header.length());
+
+        out.println("\n\n" + color("Порівняння форм ЛР-2, ЛР-3 і ЛР-4", AnsiFormat.BOLD));
+        out.println("Планувальник за критичним шляхом");
+        out.println(separator);
+        out.println(header);
+        out.println(separator);
+        for (String[] row : rows) {
+            out.printf((rowFormat) + "%n", (Object[]) row);
+        }
+        out.println(separator);
+        for (FormSimulation form : forms) {
+            if (form.error() != null) {
+                out.printf("%s — не вдалося спланувати виконання: %s%n", form.lab(), form.error());
+            }
+        }
+    }
+
+    private String[] formComparisonRow(FormSimulation form, SystemConfig config) {
+        OperationGraph graph = form.graph();
+        String operations = Integer.toString(graph.operations().size());
+        if (form.result() == null) {
+            long criticalPath = PerformanceMetrics.criticalPathTime(graph, config);
+            long sequential = PerformanceMetrics.sequentialTime(graph, config);
+            return new String[]{form.lab(), operations, Long.toString(criticalPath), Long.toString(sequential),
+                    UNDEFINED, UNDEFINED, UNDEFINED};
+        }
+
+        PerformanceMetrics metrics = PerformanceMetrics.calculate(graph, form.result());
+        String speedup = metrics.speedup().stream().mapToObj(SPEEDUP_FORMAT::formatted).findFirst().orElse(UNDEFINED);
+        String efficiency = metrics.efficiency().stream().mapToObj(this::percent).findFirst().orElse(UNDEFINED);
+        return new String[]{form.lab(), operations, Long.toString(metrics.criticalPathTime()),
+                Long.toString(metrics.sequentialTime()), Long.toString(metrics.parallelTime()), speedup, efficiency};
     }
 
     public void print(PerformanceMetrics metrics, PrintStream out) {
@@ -58,7 +110,7 @@ public final class PerformanceMetricsPrinter {
 
     private List<String> performanceLines(PerformanceMetrics metrics) {
         String savings = metrics.timeSavings().stream().mapToObj(this::percent).findFirst().orElse(UNDEFINED);
-        String speedup = metrics.speedup().stream().mapToObj("%.2f×"::formatted)
+        String speedup = metrics.speedup().stream().mapToObj(SPEEDUP_FORMAT::formatted)
                 .findFirst().orElse(UNDEFINED);
         String efficiency = metrics.efficiency().stream().mapToObj(this::percent).findFirst().orElse(UNDEFINED);
         String[][] rows = {
@@ -153,4 +205,6 @@ public final class PerformanceMetricsPrinter {
         return time + " " + unit;
     }
 
+    public record FormSimulation(String lab, OperationGraph graph, SimulationResult result, String error) {
+    }
 }

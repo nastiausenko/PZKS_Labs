@@ -16,6 +16,7 @@ import dev.nastiausenko.lab5.model.SystemConfig;
 import dev.nastiausenko.lab5.printer.GanttChartPrinter;
 import dev.nastiausenko.lab5.printer.OperationGraphPrinter;
 import dev.nastiausenko.lab5.printer.PerformanceMetricsPrinter;
+import dev.nastiausenko.lab5.printer.PerformanceMetricsPrinter.FormSimulation;
 import dev.nastiausenko.lab5.scheduler.BasicOperationScheduler;
 import dev.nastiausenko.lab5.scheduler.CriticalPathScheduler;
 import dev.nastiausenko.lab5.scheduler.OperationScheduler;
@@ -27,6 +28,8 @@ import dev.nastiausenko.lab1.syntax.SyntaxAnalyzer;
 import dev.nastiausenko.lab1.syntax.SyntaxError;
 
 import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
@@ -96,8 +99,10 @@ public class Main {
             ExpressionNode parallel = runLab2(root);
 
             ExpressionNode balanced = runLab3(parallel);
-            runLab4(parallel, balanced);
-            runLab5Graph(parallel);
+            ExpressionNode distributive = runLab4(parallel);
+            List<String> titles = List.of("Паралельна форма ЛР-2", "Збалансоване дерево ЛР-3", "Обрана форма ЛР-4");
+            printer.printSideBySide(titles, List.of(parallel, balanced, distributive));
+            runLab5Graph(parallel, balanced, distributive);
 
         } catch (ArithmeticException exception) {
             System.out.println(
@@ -106,13 +111,23 @@ public class Main {
         }
     }
 
-    private void runLab5Graph(ExpressionNode parallel) {
+    private void runLab5Graph(ExpressionNode parallel, ExpressionNode balanced, ExpressionNode distributive) {
         try {
-            OperationGraph graph = new OperationGraphBuilder().build(parallel);
+            OperationGraphBuilder graphBuilder = new OperationGraphBuilder();
+            OperationGraph graph = graphBuilder.build(parallel);
             OperationGraphPrinter graphPrinter = new OperationGraphPrinter();
             graphPrinter.printTable(graph, System.out);
-            printSchedule(graph);
-            Path svg = graphPrinter.save(graph, systemConfig, Path.of("build/lab5"));
+
+            PerformanceMetricsPrinter metricsPrinter = new PerformanceMetricsPrinter();
+            FormSimulation lab2 = simulateForm("ЛР-2", graph);
+            if (lab2.result() != null) {
+                printSchedule(graph, lab2.result(), metricsPrinter);
+            }
+            FormSimulation lab3 = simulateForm("ЛР-3", graphBuilder.build(balanced));
+            FormSimulation lab4 = simulateForm("ЛР-4", graphBuilder.build(distributive));
+            metricsPrinter.printFormComparison(List.of(lab2, lab3, lab4), systemConfig, System.out);
+
+            Path svg = graphPrinter.save(graph, systemConfig, graphOutputDirectory());
             System.out.println("\nГраф залежностей збережено: " + svg.toAbsolutePath());
         } catch (IllegalArgumentException exception) {
             System.out.println("Не вдалося побудувати граф операцій: " + exception.getMessage());
@@ -122,23 +137,53 @@ public class Main {
         }
     }
 
-    private void printSchedule(OperationGraph graph) {
-        try {
-            SimulationResult basic = basicScheduler.schedule(graph, systemConfig);
-            SimulationResult criticalPath = criticalPathScheduler.schedule(graph, systemConfig);
-            boolean criticalPathFaster = criticalPath.totalTime() < basic.totalTime();
-            SimulationResult result = criticalPathFaster ? criticalPath : basic;
-
-            PerformanceMetricsPrinter metricsPrinter = new PerformanceMetricsPrinter();
-            metricsPrinter.printComparison(basic.totalTime(), criticalPath.totalTime(), System.out);
-            System.out.println("Для діаграми обрано " + (criticalPathFaster
-                    ? "розклад за критичним шляхом." : "базовий розклад."));
-
-            new GanttChartPrinter().print(result, System.out);
-            metricsPrinter.print(PerformanceMetrics.calculate(graph, result), System.out);
-        } catch (IllegalArgumentException exception) {
-            System.out.println("\nНе вдалося спланувати виконання: " + exception.getMessage());
+    private Path graphOutputDirectory() throws IOException {
+        Path output = Path.of("build", "lab5");
+        var source = Main.class.getProtectionDomain().getCodeSource();
+        if (source != null && "file".equals(source.getLocation().getProtocol())) {
+            Path location;
+            try {
+                location = Path.of(source.getLocation().toURI());
+            } catch (URISyntaxException exception) {
+                throw new IOException("Не вдалося визначити шлях до модуля pzks-lab1.", exception);
+            }
+            for (Path directory = location; directory != null; directory = directory.getParent()) {
+                if (isGradleProject(directory)) {
+                    return directory.resolve(output);
+                }
+            }
         }
+
+        Path module = Path.of("pzks-lab1");
+        return isGradleProject(module) ? module.resolve(output) : output;
+    }
+
+    private boolean isGradleProject(Path directory) {
+        return Files.isRegularFile(directory.resolve("settings.gradle"))
+                && Files.isRegularFile(directory.resolve("build.gradle"));
+    }
+
+    private FormSimulation simulateForm(String lab, OperationGraph graph) {
+        try {
+            SimulationResult result = criticalPathScheduler.schedule(graph, systemConfig);
+            return new FormSimulation(lab, graph, result, null);
+        } catch (IllegalArgumentException exception) {
+            return new FormSimulation(lab, graph, null, exception.getMessage());
+        }
+    }
+
+    private void printSchedule(OperationGraph graph, SimulationResult criticalPath,
+                               PerformanceMetricsPrinter metricsPrinter) {
+        SimulationResult basic = basicScheduler.schedule(graph, systemConfig);
+        boolean criticalPathFaster = criticalPath.totalTime() < basic.totalTime();
+        SimulationResult result = criticalPathFaster ? criticalPath : basic;
+
+        metricsPrinter.printComparison(basic.totalTime(), criticalPath.totalTime(), System.out);
+        System.out.println("Для діаграми обрано " + (criticalPathFaster
+                ? "розклад за критичним шляхом." : "базовий розклад."));
+
+        new GanttChartPrinter().print(result, System.out);
+        metricsPrinter.print(PerformanceMetrics.calculate(graph, result), System.out);
     }
 
     private List<Token> runLab1(String input) {
@@ -163,10 +208,8 @@ public class Main {
         return new CommutativeTransformer().transform(input).balancedRoot();
     }
 
-    private void runLab4(ExpressionNode input, ExpressionNode balanced) {
-        DistributiveTransformer.Form best = new DistributiveTransformer().transform(input).bestForm();
-        List<String> titles = List.of("Паралельна форма ЛР-2", "Збалансоване дерево ЛР-3", "Обрана форма ЛР-4");
-        printer.printSideBySide(titles, List.of(input, balanced, best.root()));
+    private ExpressionNode runLab4(ExpressionNode input) {
+        return new DistributiveTransformer().transform(input).bestForm().root();
     }
 
     private void printErrors(String expression, List<LexicalError> lexicalErrors, List<SyntaxError> syntaxErrors) {

@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
+import java.util.function.ToLongFunction;
 
 public record PerformanceMetrics(long sequentialTime, long parallelTime, long criticalPathTime,
                                  List<UnitLoad> unitLoads) {
@@ -26,18 +27,26 @@ public record PerformanceMetrics(long sequentialTime, long parallelTime, long cr
         List<UnitLoad> loads = result.units().stream()
                 .map(unit -> new UnitLoad(unit, busyTimes.getOrDefault(unit, 0L)))
                 .toList();
-        long criticalPath = criticalPathTime(graph, durations);
+        long criticalPath = criticalPathTime(graph, operation -> durations.get(operation.id()));
         return new PerformanceMetrics(sequential, result.totalTime(), criticalPath, loads);
     }
 
-    private static long criticalPathTime(OperationGraph graph, Map<Integer, Long> durations) {
+    public static long criticalPathTime(OperationGraph graph, SystemConfig config) {
+        return criticalPathTime(graph, operation -> config.getDuration(operation.type()));
+    }
+
+    public static long sequentialTime(OperationGraph graph, SystemConfig config) {
+        return graph.operations().stream().mapToLong(operation -> config.getDuration(operation.type())).sum();
+    }
+
+    private static long criticalPathTime(OperationGraph graph, ToLongFunction<Operation> duration) {
         Map<Integer, Long> earliestFinishes = new HashMap<>();
         long longestPath = 0;
 
         for (Operation operation : graph.operations()) {
             long earliestStart = operation.dependencies().stream()
                     .mapToLong(earliestFinishes::get).max().orElse(0L);
-            long earliestFinish = earliestStart + durations.get(operation.id());
+            long earliestFinish = earliestStart + duration.applyAsLong(operation);
             earliestFinishes.put(operation.id(), earliestFinish);
             longestPath = Math.max(longestPath, earliestFinish);
         }
