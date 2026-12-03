@@ -1,6 +1,5 @@
 package dev.nastiausenko.expression;
 
-import dev.nastiausenko.lab3.CommutativeTransformer;
 import dev.nastiausenko.lab4.DistributiveTransformer;
 
 import hu.webarticum.treeprinter.AnsiMode;
@@ -13,7 +12,6 @@ import hu.webarticum.treeprinter.text.TextUtil;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class ExpressionTreePrinter {
 
@@ -57,79 +55,16 @@ public class ExpressionTreePrinter {
     public void printSideBySide(List<String> titles, List<ExpressionNode> roots) {
         validateInput(titles, roots);
 
-        List<List<String>> drawings = roots.stream()
-                .map(this::render)
-                .toList();
-
-        int drawingHeight = maxHeight(drawings);
-
         List<List<String>> columns = new ArrayList<>();
-
         for (int i = 0; i < roots.size(); i++) {
-            columns.add(buildColumn(
-                    titles.get(i),
-                    roots.get(i),
-                    drawings.get(i),
-                    drawingHeight
-            ));
+            List<String> column = new ArrayList<>();
+            column.add(color(titles.get(i), TITLE_COLOR));
+            column.add("");
+            column.addAll(render(roots.get(i)));
+            columns.add(column);
         }
 
         printColumns(columns);
-    }
-
-    private List<String> buildColumn(
-            String title,
-            ExpressionNode root,
-            List<String> drawing,
-            int drawingHeight
-    ) {
-        List<String> column = new ArrayList<>();
-
-        column.add(color(title, TITLE_COLOR));
-        column.add("");
-        column.addAll(drawing);
-
-        padColumn(column, drawingHeight + 2);
-
-        column.add("");
-        column.addAll(buildStatistics(root));
-
-        return column;
-    }
-
-    private void padColumn(List<String> column, int height) {
-        while (column.size() < height) {
-            column.add("");
-        }
-    }
-
-    private List<String> buildStatistics(ExpressionNode root) {
-        List<String> statistics = new ArrayList<>();
-        List<List<ExpressionNode>> levels = root.getLevels();
-
-        int maxWidth = levels.stream()
-                .mapToInt(List::size)
-                .max()
-                .orElse(0);
-
-//        statistics.add("Операцій: " + root.getOperationCount());
-//        statistics.add("Ярусів: " + root.getHeight());
-//        statistics.add("Макс. ширина: " + maxWidth);
-//        statistics.add("Дисбаланс ваг: " + root.getWeightImbalance());
-
-        for (int i = 0; i < levels.size(); i++) {
-            statistics.add(formatLevel(i + 1, levels.get(i)));
-        }
-
-        return statistics;
-    }
-
-    private String formatLevel(int number, List<ExpressionNode> operations) {
-        List<String> labels = operations.stream()
-                .map(this::formatNode)
-                .toList();
-
-        return "Ярус " + number + ": " + String.join(" ", labels);
     }
 
     private void printColumns(List<List<String>> columns) {
@@ -201,10 +136,6 @@ public class ExpressionTreePrinter {
 
     private String nodeLabel(ExpressionNode node) {
         return node.isUnaryMinus() ? "−" : node.getValue();
-    }
-
-    private String formatNode(ExpressionNode node) {
-        return color(nodeLabel(node), nodeColor(node));
     }
 
     private AnsiFormat nodeColor(ExpressionNode node) {
