@@ -13,8 +13,14 @@ public record Operation(int id, OperationType type, String functionName, List<Op
         if (id < 1) {
             throw new IllegalArgumentException("Ідентифікатор операції має бути додатним");
         }
+
         Objects.requireNonNull(type, "Тип операції не задано");
         operands = List.copyOf(operands);
+
+        validateOperands(type, functionName, operands);
+    }
+
+    private static void validateOperands(OperationType type, String functionName, List<Operand> operands) {
         if (type == OperationType.FUNCTION) {
             if (functionName == null || functionName.isBlank() || operands.isEmpty()) {
                 throw new IllegalArgumentException("Для функції потрібно вказати назву й аргументи");
@@ -34,18 +40,24 @@ public record Operation(int id, OperationType type, String functionName, List<Op
 
     public List<Integer> dependencies() {
         return operands.stream()
-                .filter(operand -> operand instanceof Operand.Result)
-                .map(operand -> ((Operand.Result) operand).operationId())
+                .filter(Operand.Result.class::isInstance)
+                .map(Operand.Result.class::cast)
+                .map(Operand.Result::operationId)
                 .distinct()
                 .toList();
     }
 
     public String expression() {
         if (type == OperationType.FUNCTION) {
-            String arguments = operands.stream().map(Operand::text).collect(Collectors.joining(", "));
-            return functionName + "(" + arguments + ")";
+            return functionExpression();
         }
+
         return left().text() + " " + type.getSymbol() + " " + right().text();
+    }
+
+    private String functionExpression() {
+        String arguments = operands.stream().map(Operand::text).collect(Collectors.joining(", "));
+        return functionName + "(" + arguments + ")";
     }
 
     public static String label(int id) {

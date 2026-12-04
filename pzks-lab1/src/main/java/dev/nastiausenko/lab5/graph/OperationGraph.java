@@ -9,17 +9,28 @@ public record OperationGraph(List<Operation> operations, Operand result) {
     public OperationGraph {
         operations = List.copyOf(operations);
         Objects.requireNonNull(result, "Результат графа не задано");
-        Set<Integer> completed = new HashSet<>();
+
+        validateGraph(operations, result);
+    }
+
+    private static void validateGraph(List<Operation> operations, Operand result) {
+        Set<Integer> visitedIds = new HashSet<>();
+
         for (Operation operation : operations) {
-            if (completed.contains(operation.id())) {
-                throw new IllegalArgumentException("Повторний ідентифікатор операції: " + operation.id());
+            int id = operation.id();
+
+            if (visitedIds.contains(id)) {
+                throw new IllegalArgumentException("Повторний ідентифікатор операції: " + id);
             }
-            if (!completed.containsAll(operation.dependencies())) {
-                throw new IllegalArgumentException("Залежності мають передувати операції t" + operation.id());
+
+            if (!visitedIds.containsAll(operation.dependencies())) {
+                throw new IllegalArgumentException("Залежності мають передувати операції " + Operation.label(id));
             }
-            completed.add(operation.id());
+
+            visitedIds.add(id);
         }
-        if (result instanceof Operand.Result reference && !completed.contains(reference.operationId())) {
+
+        if (result instanceof Operand.Result reference && !visitedIds.contains(reference.operationId())) {
             throw new IllegalArgumentException("Результат посилається на відсутню операцію");
         }
     }

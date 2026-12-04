@@ -1,18 +1,20 @@
 package dev.nastiausenko.lab5.graph;
 
 public enum OperationType {
-    ADDITION("+", "ADD"),
-    SUBTRACTION("-", "SUB"),
-    MULTIPLICATION("*", "MUL"),
-    DIVISION("/", "DIV"),
-    FUNCTION("FUNC", "FUNC");
+    ADDITION("+", "ADD", 1),
+    SUBTRACTION("-", "SUB", 1),
+    MULTIPLICATION("*", "MUL", 1),
+    DIVISION("/", "DIV", 1),
+    FUNCTION("FUNC", "FUNC", 0);
 
     private final String symbol;
     private final String unitPrefix;
+    private final int minimumDuration;
 
-    OperationType(String symbol, String unitPrefix) {
+    OperationType(String symbol, String unitPrefix, int minimumDuration) {
         this.symbol = symbol;
         this.unitPrefix = unitPrefix;
+        this.minimumDuration = minimumDuration;
     }
 
     public String getSymbol() {
@@ -24,6 +26,6 @@ public enum OperationType {
     }
 
     public int minimumDuration() {
-        return this == FUNCTION ? 0 : 1;
+        return minimumDuration;
     }
 }
