@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,11 +40,15 @@ public final class OperationGraphPrinter {
     private static final String NO_DEPENDENCIES = "—";
 
     public void printTable(OperationGraph graph, PrintStream out) {
+        out.println();
+        tableLines(graph).forEach(out::println);
+    }
+
+    public List<String> tableLines(OperationGraph graph) {
         List<Operation> operations = graph.operations();
 
         if (operations.isEmpty()) {
-            out.println("\nПісля оптимізації операцій немає.");
-            return;
+            return List.of("Після оптимізації операцій немає.");
         }
 
         int idWidth = Math.max(ID_HEADER.length(),
@@ -54,17 +59,18 @@ public final class OperationGraphPrinter {
                 operations.stream().mapToInt(operation ->
                         operation.expression().length()).max().orElse(0));
 
-        String rowFormat = "%-" + idWidth + "s | %-" + operationWidth + "s | %s%n";
+        String rowFormat = "%-" + idWidth + "s | %-" + operationWidth + "s | %s";
         String separator = "-".repeat(idWidth) + "-+-" + "-".repeat(operationWidth)
                 + "-+-" + "-".repeat(DEPENDENCY_HEADER.length());
 
-        out.println();
-        out.printf(rowFormat, ID_HEADER, OPERATION_HEADER, DEPENDENCY_HEADER);
-        out.println(separator);
+        List<String> lines = new ArrayList<>(operations.size() + 2);
+        lines.add(rowFormat.formatted(ID_HEADER, OPERATION_HEADER, DEPENDENCY_HEADER));
+        lines.add(separator);
 
         for (Operation operation : operations) {
-            out.printf(rowFormat, Operation.label(operation.id()), operation.expression(), formatDependencies(operation));
+            lines.add(rowFormat.formatted(Operation.label(operation.id()), operation.expression(), formatDependencies(operation)));
         }
+        return lines;
     }
 
     private String formatDependencies(Operation operation) {

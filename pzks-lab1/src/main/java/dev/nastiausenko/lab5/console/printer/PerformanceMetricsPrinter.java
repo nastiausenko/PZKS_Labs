@@ -40,22 +40,28 @@ public final class PerformanceMetricsPrinter {
         }
     }
 
-    public void printComparison(long basicTime, long criticalPathTime, PrintStream out) {
+    public void printScheduleComparison(List<String> operationTable, long basicTime, long criticalPathTime,
+                                        String selectedScheduler, PrintStream out) {
         String[][] rows = buildComparisonRows(basicTime, criticalPathTime);
 
         int valueWidth = maxColumnWidth(rows, 1);
         String rowFormat = twoColumnFormat(COMPARISON_LABEL_WIDTH, valueWidth);
         String separator = "─".repeat(COMPARISON_LABEL_WIDTH + 3 + valueWidth);
 
-        out.println("\n" + style("Порівняння алгоритмів планування", AnsiFormat.BOLD));
-        out.println(separator);
+        List<String> comparison = new ArrayList<>();
+        comparison.add(style("Порівняння алгоритмів планування", AnsiFormat.BOLD));
+        comparison.add(separator);
 
         for (int i = 0; i < rows.length; i++) {
             if (i == 3) {
-                out.println(separator);
+                comparison.add(separator);
             }
-            out.printf(rowFormat + "%n", rows[i][0], rows[i][1]);
+            comparison.add(rowFormat.formatted(rows[i][0], rows[i][1]));
         }
+        comparison.add("Для діаграми обрано " + selectedScheduler + ".");
+
+        out.println();
+        printSideBySide(operationTable, comparison, out);
     }
 
     private String[][] buildComparisonRows(long basicTime, long criticalPathTime) {

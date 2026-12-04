@@ -163,12 +163,13 @@ public class Main {
     private void runLab5(ExpressionNode parallel, ExpressionNode balanced, ExpressionNode distributive) {
         try {
             OperationGraph graph = graphBuilder.build(parallel);
-            graphPrinter.printTable(graph, System.out);
 
             FormSimulation lab2 = simulateForm("ЛР-2", graph);
 
             if (lab2.result() != null) {
                 printSchedule(graph, lab2.result());
+            } else {
+                graphPrinter.printTable(graph, System.out);
             }
 
             FormSimulation lab3 = simulateForm("ЛР-3", graphBuilder.build(balanced));
@@ -197,8 +198,8 @@ public class Main {
         SimulationResult selectedResult = criticalPathFaster ? criticalPathResult : basicResult;
         String selectedScheduler = criticalPathFaster ? "розклад за критичним шляхом" : "базовий розклад";
 
-        metricsPrinter.printComparison(basicResult.totalTime(), criticalPathResult.totalTime(), System.out);
-        System.out.println("Для діаграми обрано " + selectedScheduler + ".");
+        metricsPrinter.printScheduleComparison(graphPrinter.tableLines(graph), basicResult.totalTime(),
+                criticalPathResult.totalTime(), selectedScheduler, System.out);
 
         ganttPrinter.print(selectedResult, System.out);
         metricsPrinter.print(PerformanceMetrics.calculate(graph, selectedResult), System.out);
