@@ -170,13 +170,10 @@ public final class PerformanceMetricsPrinter {
 
     private String formatOptimalityLine(PerformanceMetrics metrics, String status, String rowFormat) {
         String line = rowFormat.formatted(OPTIMALITY_LABEL, status);
-
-        if (!metrics.reachesCriticalPath()) {
-            return line;
-        }
-
         String prefix = line.substring(0, line.length() - status.length());
-        return prefix + style(status, AnsiFormat.BRIGHT_GREEN);
+        AnsiFormat color = metrics.reachesCriticalPath() ? AnsiFormat.BRIGHT_GREEN : AnsiFormat.BRIGHT_YELLOW;
+
+        return prefix + style(status, color);
     }
 
     private List<String> buildLoadLines(PerformanceMetrics metrics) {

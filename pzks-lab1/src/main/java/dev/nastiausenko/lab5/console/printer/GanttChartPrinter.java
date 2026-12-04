@@ -20,7 +20,7 @@ import java.util.TreeSet;
 
 public final class GanttChartPrinter {
     private static final int MAX_INDIVIDUAL_TICKS = 48;
-    private static final int CONSOLE_WIDTH = 90;
+    private static final int CONSOLE_WIDTH = 160;
     private static final int MIN_CELL_WIDTH = 8;
 
     private static final String IDLE = "—";
