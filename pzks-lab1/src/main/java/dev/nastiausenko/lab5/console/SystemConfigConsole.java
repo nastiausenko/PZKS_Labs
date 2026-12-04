@@ -1,14 +1,17 @@
 package dev.nastiausenko.lab5.console;
 
-import dev.nastiausenko.lab5.graph.OperationType;
 import dev.nastiausenko.lab5.config.SystemConfig;
+import dev.nastiausenko.lab5.graph.OperationType;
 
 import java.io.PrintStream;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Scanner;
 
-public class SystemConfigConsole {
+public final class SystemConfigConsole {
+    private static final String CANCEL_COMMAND = ":cancel";
+    private static final String CONFIG_ROW_FORMAT = "%-10s %12s %20s%n";
+
     private final PrintStream out;
 
     public SystemConfigConsole(PrintStream out) {
@@ -17,15 +20,18 @@ public class SystemConfigConsole {
 
     public void printConfig(SystemConfig config) {
         out.println("\nПоточна конфігурація векторної системи:");
-        out.printf("%-10s %12s %20s%n", "Операція", "Блоків", "Тривалість, такти");
+        out.printf(CONFIG_ROW_FORMAT, "Операція", "Блоків", "Тривалість, такти");
+
         for (OperationType type : OperationType.values()) {
-            out.printf("%-10s %12d %20d%n", type.getSymbol(), config.getUnitCount(type), config.getDuration(type));
+            out.printf(CONFIG_ROW_FORMAT, type.getSymbol(), config.getUnitCount(type), config.getDuration(type));
         }
+
         out.println("Усього блоків: " + config.getTotalUnitCount());
     }
 
     public SystemConfig configure(Scanner scanner, SystemConfig current) {
         printConfig(current);
+
         out.println("\nВведіть налаштування для кожної операції.");
         out.println("Enter — залишити поточне значення; :cancel — скасувати всі зміни.");
 
@@ -33,50 +39,57 @@ public class SystemConfigConsole {
         EnumMap<OperationType, Integer> durations = new EnumMap<>(OperationType.class);
 
         for (OperationType type : OperationType.values()) {
-            Integer count = readValue(scanner, type.getSymbol() + " Кількість блоків",
-                    current.getUnitCount(type), 0);
+            String symbol = type.getSymbol();
+
+            Integer count = readValue(scanner, symbol + " Кількість блоків", current.getUnitCount(type), 0);
             if (count == null) {
                 return cancel(current);
             }
-            Integer duration = readValue(scanner, type.getSymbol() + " Тривалість, такти",
+
+            Integer duration = readValue(scanner, symbol + " Тривалість, такти",
                     current.getDuration(type), type.minimumDuration());
+
             if (duration == null) {
                 return cancel(current);
             }
+
             counts.put(type, count);
             durations.put(type, duration);
         }
 
+        return applyConfiguration(counts, durations, current);
+    }
+
+    private SystemConfig applyConfiguration(EnumMap<OperationType, Integer> counts,
+                                            EnumMap<OperationType, Integer> durations, SystemConfig current) {
         try {
             SystemConfig configured = new SystemConfig(counts, durations);
+
             out.println("Налаштування системи збережено для поточного запуску.");
             printConfig(configured);
+
             return configured;
         } catch (IllegalArgumentException exception) {
             out.println("Помилка конфігурації: " + exception.getMessage());
             out.println("Конфігурацію не змінено.");
+
             return current;
         }
     }
 
     public void edit(String command, SystemConfig config) {
-        String[] parts = command.split("\\s+");
+        String[] parts = command.trim().split("\\s+");
+
         if (parts.length != 4) {
             out.println("Формат команди: :config <блок> <count|duration> <число>");
             return;
         }
 
         try {
-            OperationType type = Arrays.stream(OperationType.values())
-                    .filter(candidate -> candidate.getUnitPrefix().equalsIgnoreCase(parts[1]))
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("Оберіть блок ADD, SUB, MUL, DIV або FUNC"));
+            OperationType type = findOperationType(parts[1]);
             int value = Integer.parseInt(parts[3]);
-            switch (parts[2]) {
-                case "count" -> config.setUnitCount(type, value);
-                case "duration" -> config.setDuration(type, value);
-                default -> throw new IllegalArgumentException("Оберіть параметр count або duration");
-            }
+
+            updateParameter(config, type, parts[2], value);
             printConfig(config);
         } catch (NumberFormatException exception) {
             out.println("Введіть ціле число в межах типу int.");
@@ -85,29 +98,60 @@ public class SystemConfigConsole {
         }
     }
 
+    private OperationType findOperationType(String prefix) {
+        return Arrays.stream(OperationType.values())
+                .filter(type -> type.getUnitPrefix().equalsIgnoreCase(prefix))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Оберіть блок ADD, SUB, MUL, DIV або FUNC"));
+    }
+
+    private void updateParameter(SystemConfig config, OperationType type, String parameter, int value) {
+        switch (parameter) {
+            case "count" -> config.setUnitCount(type, value);
+            case "duration" -> config.setDuration(type, value);
+            default -> throw new IllegalArgumentException("Оберіть параметр count або duration");
+        }
+    }
+
     private Integer readValue(Scanner scanner, String prompt, int current, int minimum) {
         while (true) {
             out.printf("%s [%d]: ", prompt, current);
+
             if (!scanner.hasNextLine()) {
                 return null;
             }
+
             String input = scanner.nextLine().trim();
-            if (input.equals(":cancel")) {
+
+            if (input.equals(CANCEL_COMMAND)) {
                 return null;
             }
+
             if (input.isEmpty()) {
                 return current;
             }
+
             try {
                 int value = Integer.parseInt(input);
+
                 if (value >= minimum) {
                     return value;
                 }
             } catch (NumberFormatException ignored) {
+                // Некоректне введення: повторити запит.
             }
-            out.println(minimum == 0
-                    ? "Введіть ціле невід'ємне число."
-                    : "Введіть ціле додатне число для тривалості операції.");
+
+            printValidationError(minimum);
+        }
+    }
+
+    private void printValidationError(int minimum) {
+        if (minimum == 0) {
+            out.println("Введіть ціле невід'ємне число.");
+        } else if (minimum == 1) {
+            out.println("Введіть ціле додатне число для тривалості операції.");
+        } else {
+            out.println("Введіть ціле число, не менше за " + minimum + ".");
         }
     }
 

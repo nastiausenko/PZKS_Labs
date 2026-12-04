@@ -1,9 +1,9 @@
 package dev.nastiausenko.lab5.console.printer;
 
+import dev.nastiausenko.lab5.config.SystemConfig;
 import dev.nastiausenko.lab5.graph.Operation;
 import dev.nastiausenko.lab5.graph.OperationGraph;
 import dev.nastiausenko.lab5.graph.OperationType;
-import dev.nastiausenko.lab5.config.SystemConfig;
 import guru.nidi.graphviz.attribute.Color;
 import guru.nidi.graphviz.attribute.Font;
 import guru.nidi.graphviz.attribute.Label;
@@ -29,74 +29,116 @@ import java.util.stream.Collectors;
 import static guru.nidi.graphviz.model.Factory.mutGraph;
 import static guru.nidi.graphviz.model.Factory.mutNode;
 
-public class OperationGraphPrinter {
+public final class OperationGraphPrinter {
+    private static final String FILE_NAME = "operation-graph-compact.svg";
+    private static final int RENDER_TIMEOUT_SECONDS = 20;
+
+    private static final String ID_HEADER = "ID";
+    private static final String OPERATION_HEADER = "Операція";
+    private static final String DEPENDENCY_HEADER = "Залежності";
+    private static final String NO_DEPENDENCIES = "—";
+
     public void printTable(OperationGraph graph, PrintStream out) {
-        if (graph.operations().isEmpty()) {
+        List<Operation> operations = graph.operations();
+
+        if (operations.isEmpty()) {
             out.println("\nПісля оптимізації операцій немає.");
             return;
         }
 
-        String operationHeader = "Операція";
-        String dependencyHeader = "Залежності";
-        List<Operation> operations = graph.operations();
-        int idWidth = operations.stream().mapToInt(operation -> Operation.label(operation.id()).length())
-                .max().orElse(2);
-        int operationWidth = operations.stream().mapToInt(operation -> operation.expression().length())
-                .max().orElse(0);
-        operationWidth = Math.max(operationHeader.length(), operationWidth);
+        int idWidth = Math.max(ID_HEADER.length(),
+                operations.stream().mapToInt(operation ->
+                        Operation.label(operation.id()).length()).max().orElse(0));
+
+        int operationWidth = Math.max(OPERATION_HEADER.length(),
+                operations.stream().mapToInt(operation ->
+                        operation.expression().length()).max().orElse(0));
+
         String rowFormat = "%-" + idWidth + "s | %-" + operationWidth + "s | %s%n";
+        String separator = "-".repeat(idWidth) + "-+-" + "-".repeat(operationWidth)
+                + "-+-" + "-".repeat(DEPENDENCY_HEADER.length());
 
         out.println();
-        out.printf(rowFormat, "ID", operationHeader, dependencyHeader);
-        out.println("-".repeat(idWidth) + "-+-" + "-".repeat(operationWidth) + "-+-"
-                + "-".repeat(dependencyHeader.length()));
+        out.printf(rowFormat, ID_HEADER, OPERATION_HEADER, DEPENDENCY_HEADER);
+        out.println(separator);
+
         for (Operation operation : operations) {
-            String dependencies = operation.dependencies().stream().map(Operation::label)
-                    .collect(Collectors.joining(", "));
-            out.printf(rowFormat, Operation.label(operation.id()), operation.expression(),
-                    dependencies.isEmpty() ? "—" : dependencies);
+            out.printf(rowFormat, Operation.label(operation.id()), operation.expression(), formatDependencies(operation));
         }
+    }
+
+    private String formatDependencies(Operation operation) {
+        if (operation.dependencies().isEmpty()) {
+            return NO_DEPENDENCIES;
+        }
+
+        return operation.dependencies().stream().map(Operation::label).collect(Collectors.joining(", "));
     }
 
     public Path save(OperationGraph graph, SystemConfig config, Path directory) throws IOException {
         Files.createDirectories(directory);
-        Path svg = directory.resolve("operation-graph-compact.svg");
-        MutableGraph model = toGraphviz(graph, config);
+
+        Path svg = directory.resolve(FILE_NAME);
+        MutableGraph model = buildGraphvizModel(graph, config);
 
         try (var engine = new GraphvizCmdLineEngine()) {
-            Graphviz.useEngine(engine.timeout(20, TimeUnit.SECONDS));
+            Graphviz.useEngine(engine.timeout(RENDER_TIMEOUT_SECONDS, TimeUnit.SECONDS));
             Graphviz.fromGraph(model).render(Format.SVG).toFile(svg.toFile());
         } finally {
             Graphviz.releaseEngine();
         }
+
         return svg;
     }
 
-    private MutableGraph toGraphviz(OperationGraph graph, SystemConfig config) {
-        MutableGraph model = mutGraph().setDirected(true);
-        model.graphAttrs().add(Rank.dir(Rank.RankDir.TOP_TO_BOTTOM));
-        var nodeAttributes = model.nodeAttrs();
-        nodeAttributes.add(Font.name("Arial"), Font.size(13));
-        nodeAttributes.add(Shape.CIRCLE, Style.FILLED, Color.rgb("475569"));
-        model.linkAttrs().add(Color.rgb("64748b"));
-
+    private MutableGraph buildGraphvizModel(OperationGraph graph, SystemConfig config) {
+        MutableGraph model = createGraph();
         Map<Integer, MutableNode> nodes = new LinkedHashMap<>();
+
         for (Operation operation : graph.operations()) {
-            String name = Operation.label(operation.id());
-            String symbol = operation.type() == OperationType.FUNCTION ? operation.functionName() : operation.type().getSymbol();
-            String weight = config.getDuration(operation.type()) + "[" + symbol + "]";
-            MutableNode node = mutNode(name).add(Label.of(name + "\n" + weight),
-                    Color.rgb(color(operation.type())).fill());
+            MutableNode node = createNode(operation, config);
             nodes.put(operation.id(), node);
             model.add(node);
-            for (int dependency : operation.dependencies()) {
-                nodes.get(dependency).addLink(node);
-            }
         }
+
+        connectNodes(graph, nodes);
+
         return model;
     }
 
-    private String color(OperationType type) {
+    private MutableGraph createGraph() {
+        MutableGraph graph = mutGraph().setDirected(true);
+
+        graph.graphAttrs().add(Rank.dir(Rank.RankDir.TOP_TO_BOTTOM));
+        graph.nodeAttrs().add(Font.name("Arial"), Font.size(13));
+        graph.nodeAttrs().add(Shape.CIRCLE, Style.FILLED, Color.rgb("475569"));
+        graph.linkAttrs().add(Color.rgb("64748b"));
+
+        return graph;
+    }
+
+    private MutableNode createNode(Operation operation, SystemConfig config) {
+        String name = Operation.label(operation.id());
+        String symbol = operation.type() == OperationType.FUNCTION
+                ? operation.functionName() : operation.type().getSymbol();
+
+        String weight = config.getDuration(operation.type()) + "[" + symbol + "]";
+        String label = name + "\n" + weight;
+
+        return mutNode(name).add(Label.of(label), Color.rgb(nodeColor(operation.type())).fill());
+    }
+
+    private void connectNodes(OperationGraph graph, Map<Integer, MutableNode> nodes) {
+        for (Operation operation : graph.operations()) {
+            MutableNode target = nodes.get(operation.id());
+
+            for (int dependency : operation.dependencies()) {
+                nodes.get(dependency).addLink(target);
+            }
+        }
+    }
+
+    private String nodeColor(OperationType type) {
         return switch (type) {
             case ADDITION -> "dbeafe";
             case SUBTRACTION -> "ffedd5";
