@@ -153,7 +153,8 @@ public class Main {
     }
 
     private ExpressionNode runLab3(ExpressionNode input) {
-        return new CommutativeTransformer().transform(input).balancedRoot();
+        CommutativeTransformer.Result result = new CommutativeTransformer().transform(input);
+        return result.balancedRoot();
     }
 
     private ExpressionNode runLab4(ExpressionNode input) {

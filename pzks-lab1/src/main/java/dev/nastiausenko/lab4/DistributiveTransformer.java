@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+import static dev.nastiausenko.expression.ExpressionTreeUtils.replace;
+
 public class DistributiveTransformer {
     private static final int LEFT = 0;
     private static final int RIGHT = 1;
@@ -125,23 +127,6 @@ public class DistributiveTransformer {
                 left.copy(),
                 right.copy()
         );
-    }
-
-    private ExpressionNode replace(ExpressionNode root, List<Integer> path, ExpressionNode replacement) {
-        if (path.isEmpty()) {
-            return replacement;
-        }
-
-        ExpressionNode copy = root.copy();
-        ExpressionNode parent = copy;
-
-        for (int i = 0; i < path.size() - 1; i++) {
-            parent = parent.getChildren().get(path.get(i));
-        }
-
-        parent.getChildren().set(path.get(path.size() - 1), replacement);
-
-        return copy;
     }
 
     private final class Search {
