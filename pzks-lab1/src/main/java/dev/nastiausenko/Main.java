@@ -119,8 +119,11 @@ public class Main {
         try {
             ExpressionNode root = new ExpressionParser(tokens).parse();
             ExpressionNode parallel = runLab2(root);
-            ExpressionNode balanced = runLab3(parallel);
-            ExpressionNode distributive = runLab4(parallel);
+            CommutativeTransformer.Result lab3Result = runLab3(parallel);
+            DistributiveTransformer.Result lab4Result = runLab4(parallel);
+
+            ExpressionNode balanced = lab3Result.balancedRoot();
+            ExpressionNode distributive = lab4Result.bestForm().root();
 
             printExpressionTrees(parallel, balanced, distributive);
             runLab5(parallel, balanced, distributive);
@@ -152,13 +155,12 @@ public class Main {
         return new ParallelTreeBuilder().build(optimized.copy());
     }
 
-    private ExpressionNode runLab3(ExpressionNode input) {
-        CommutativeTransformer.Result result = new CommutativeTransformer().transform(input);
-        return result.balancedRoot();
+    private CommutativeTransformer.Result runLab3(ExpressionNode input) {
+        return new CommutativeTransformer().transform(input);
     }
 
-    private ExpressionNode runLab4(ExpressionNode input) {
-        return new DistributiveTransformer().transform(input).bestForm().root();
+    private DistributiveTransformer.Result runLab4(ExpressionNode input) {
+        return new DistributiveTransformer().transform(input);
     }
 
     private void runLab5(ExpressionNode parallel, ExpressionNode balanced, ExpressionNode distributive) {
