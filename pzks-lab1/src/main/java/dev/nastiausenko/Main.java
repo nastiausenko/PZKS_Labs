@@ -25,6 +25,7 @@ import dev.nastiausenko.lab5.scheduler.CriticalPathScheduler;
 import dev.nastiausenko.lab5.scheduler.OperationScheduler;
 import dev.nastiausenko.lab5.simulation.PerformanceMetrics;
 import dev.nastiausenko.lab5.simulation.SimulationResult;
+import dev.nastiausenko.lab6.Lab6Runner;
 import guru.nidi.graphviz.engine.GraphvizException;
 
 import java.io.IOException;
@@ -52,6 +53,7 @@ public class Main {
     private final OperationGraphBuilder graphBuilder = new OperationGraphBuilder();
     private final OperationScheduler basicScheduler = new BasicOperationScheduler();
     private final OperationScheduler criticalPathScheduler = new CriticalPathScheduler();
+    private final Lab6Runner lab6Runner = new Lab6Runner();
 
     private SystemConfig systemConfig = new SystemConfig();
 
@@ -60,7 +62,7 @@ public class Main {
     }
 
     private void run() {
-        System.out.println("ЛР-5: варіант 84");
+        System.out.println("ЛР-5 і ЛР-6: варіант 84");
         configConsole.printHelp();
 
         try (Scanner scanner = new Scanner(System.in)) {
@@ -127,6 +129,7 @@ public class Main {
 
             printExpressionTrees(parallel, balanced, distributive);
             runLab5(parallel, balanced, distributive);
+            lab6Runner.run(parallel, lab3Result, lab4Result, systemConfig, System.out);
         } catch (ArithmeticException exception) {
             System.out.println("\nПомилка обчислення: " + exception.getMessage());
         }
