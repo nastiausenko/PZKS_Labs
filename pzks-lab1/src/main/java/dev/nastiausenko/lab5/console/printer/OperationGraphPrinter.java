@@ -1,5 +1,9 @@
 package dev.nastiausenko.lab5.console.printer;
 
+import dev.nastiausenko.console.ConsoleFormat;
+import dev.nastiausenko.console.ConsoleLayout;
+import dev.nastiausenko.console.ConsoleStyle;
+import dev.nastiausenko.console.OperationColor;
 import dev.nastiausenko.lab5.config.SystemConfig;
 import dev.nastiausenko.lab5.graph.Operation;
 import dev.nastiausenko.lab5.graph.OperationGraph;
@@ -20,7 +24,6 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +40,15 @@ public final class OperationGraphPrinter {
     private static final String ID_HEADER = "ID";
     private static final String OPERATION_HEADER = "Операція";
     private static final String DEPENDENCY_HEADER = "Залежності";
-    private static final String NO_DEPENDENCIES = "—";
+    private final ConsoleLayout layout;
+
+    public OperationGraphPrinter() {
+        this(ConsoleStyle.colorsEnabledByDefault());
+    }
+
+    public OperationGraphPrinter(boolean useColor) {
+        layout = new ConsoleLayout(useColor);
+    }
 
     public void printTable(OperationGraph graph, PrintStream out) {
         out.println();
@@ -51,31 +62,16 @@ public final class OperationGraphPrinter {
             return List.of("Після оптимізації операцій немає.");
         }
 
-        int idWidth = Math.max(ID_HEADER.length(),
-                operations.stream().mapToInt(operation ->
-                        Operation.label(operation.id()).length()).max().orElse(0));
-
-        int operationWidth = Math.max(OPERATION_HEADER.length(),
-                operations.stream().mapToInt(operation ->
-                        operation.expression().length()).max().orElse(0));
-
-        String rowFormat = "%-" + idWidth + "s | %-" + operationWidth + "s | %s";
-        String separator = "-".repeat(idWidth) + "-+-" + "-".repeat(operationWidth)
-                + "-+-" + "-".repeat(DEPENDENCY_HEADER.length());
-
-        List<String> lines = new ArrayList<>(operations.size() + 2);
-        lines.add(rowFormat.formatted(ID_HEADER, OPERATION_HEADER, DEPENDENCY_HEADER));
-        lines.add(separator);
-
-        for (Operation operation : operations) {
-            lines.add(rowFormat.formatted(Operation.label(operation.id()), operation.expression(), formatDependencies(operation)));
-        }
-        return lines;
+        List<List<String>> rows = operations.stream()
+                .map(operation -> List.of(Operation.label(operation.id()), operation.expression(),
+                        formatDependencies(operation)))
+                .toList();
+        return layout.table(List.of(ID_HEADER, OPERATION_HEADER, DEPENDENCY_HEADER), rows, 3);
     }
 
     private String formatDependencies(Operation operation) {
         if (operation.dependencies().isEmpty()) {
-            return NO_DEPENDENCIES;
+            return ConsoleFormat.UNDEFINED;
         }
 
         return operation.dependencies().stream().map(Operation::label).collect(Collectors.joining(", "));
@@ -131,7 +127,7 @@ public final class OperationGraphPrinter {
         String weight = config.getDuration(operation.type()) + "[" + symbol + "]";
         String label = name + "\n" + weight;
 
-        return mutNode(name).add(Label.of(label), Color.rgb(nodeColor(operation.type())).fill());
+        return mutNode(name).add(Label.of(label), Color.rgb(OperationColor.forSymbol(operation.type().getSymbol()).graphFill()).fill());
     }
 
     private void connectNodes(OperationGraph graph, Map<Integer, MutableNode> nodes) {
@@ -144,13 +140,4 @@ public final class OperationGraphPrinter {
         }
     }
 
-    private String nodeColor(OperationType type) {
-        return switch (type) {
-            case ADDITION -> "dbeafe";
-            case SUBTRACTION -> "ffedd5";
-            case MULTIPLICATION -> "dcfce7";
-            case DIVISION -> "ede9fe";
-            case FUNCTION -> "cffafe";
-        };
-    }
 }

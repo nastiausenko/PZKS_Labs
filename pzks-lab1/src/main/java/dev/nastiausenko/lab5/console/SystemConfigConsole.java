@@ -1,16 +1,19 @@
 package dev.nastiausenko.lab5.console;
 
+import dev.nastiausenko.console.ConsoleLayout;
+import dev.nastiausenko.console.ConsoleStyle;
 import dev.nastiausenko.lab5.config.SystemConfig;
 import dev.nastiausenko.lab5.graph.OperationType;
 
 import java.io.PrintStream;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Scanner;
 
 public final class SystemConfigConsole {
     private static final String CANCEL_COMMAND = ":cancel";
-    private static final String CONFIG_ROW_FORMAT = "%-10s %12s %20s%n";
+    private final ConsoleLayout layout = new ConsoleLayout();
 
     private final PrintStream out;
 
@@ -19,12 +22,12 @@ public final class SystemConfigConsole {
     }
 
     public void printConfig(SystemConfig config) {
-        out.println("\nПоточна конфігурація векторної системи:");
-        out.printf(CONFIG_ROW_FORMAT, "Операція", "Блоків", "Тривалість, такти");
-
-        for (OperationType type : OperationType.values()) {
-            out.printf(CONFIG_ROW_FORMAT, type.getSymbol(), config.getUnitCount(type), config.getDuration(type));
-        }
+        layout.heading("Поточна конфігурація векторної системи:", out);
+        List<List<String>> rows = Arrays.stream(OperationType.values())
+                .map(type -> List.of(type.getSymbol(), Integer.toString(config.getUnitCount(type)),
+                        Integer.toString(config.getDuration(type))))
+                .toList();
+        layout.printTable(List.of("Операція", "Блоків", "Тривалість, такти"), rows, 1, out);
 
         out.println("Усього блоків: " + config.getTotalUnitCount());
     }
@@ -70,7 +73,7 @@ public final class SystemConfigConsole {
 
             return configured;
         } catch (IllegalArgumentException exception) {
-            out.println("Помилка конфігурації: " + exception.getMessage());
+            out.println(layout.style("Помилка конфігурації: " + exception.getMessage(), ConsoleStyle.ERROR));
             out.println("Конфігурацію не змінено.");
 
             return current;
@@ -92,9 +95,9 @@ public final class SystemConfigConsole {
             updateParameter(config, type, parts[2], value);
             printConfig(config);
         } catch (NumberFormatException exception) {
-            out.println("Введіть ціле число в межах типу int.");
+            out.println(layout.style("Введіть ціле число в межах типу int.", ConsoleStyle.ERROR));
         } catch (IllegalArgumentException exception) {
-            out.println("Помилка конфігурації: " + exception.getMessage());
+            out.println(layout.style("Помилка конфігурації: " + exception.getMessage(), ConsoleStyle.ERROR));
         }
     }
 

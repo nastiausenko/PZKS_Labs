@@ -1,5 +1,6 @@
 package dev.nastiausenko;
 
+import dev.nastiausenko.console.ConsoleStyle;
 import dev.nastiausenko.expression.ExpressionNode;
 import dev.nastiausenko.expression.ExpressionParser;
 import dev.nastiausenko.expression.ExpressionTreePrinter;
@@ -17,14 +18,12 @@ import dev.nastiausenko.lab5.console.SystemConfigConsole;
 import dev.nastiausenko.lab5.console.printer.GanttChartPrinter;
 import dev.nastiausenko.lab5.console.printer.OperationGraphPrinter;
 import dev.nastiausenko.lab5.console.printer.PerformanceMetricsPrinter;
-import dev.nastiausenko.lab5.console.printer.PerformanceMetricsPrinter.FormSimulation;
 import dev.nastiausenko.lab5.graph.OperationGraph;
-import dev.nastiausenko.lab5.graph.OperationGraphBuilder;
 import dev.nastiausenko.lab5.scheduler.BasicOperationScheduler;
-import dev.nastiausenko.lab5.scheduler.CriticalPathScheduler;
 import dev.nastiausenko.lab5.scheduler.OperationScheduler;
-import dev.nastiausenko.lab5.simulation.PerformanceMetrics;
 import dev.nastiausenko.lab5.simulation.SimulationResult;
+import dev.nastiausenko.lab6.FormEvaluation;
+import dev.nastiausenko.lab6.FormSearchResult;
 import dev.nastiausenko.lab6.Lab6Runner;
 import guru.nidi.graphviz.engine.GraphvizException;
 
@@ -43,6 +42,7 @@ public class Main {
 
     private final Lexer lexer = new Lexer();
     private final SyntaxAnalyzer syntaxAnalyzer = new SyntaxAnalyzer();
+    private final ConsoleStyle consoleStyle = new ConsoleStyle();
 
     private final ExpressionTreePrinter treePrinter = new ExpressionTreePrinter();
     private final OperationGraphPrinter graphPrinter = new OperationGraphPrinter();
@@ -50,9 +50,7 @@ public class Main {
     private final PerformanceMetricsPrinter metricsPrinter = new PerformanceMetricsPrinter();
     private final SystemConfigConsole configConsole = new SystemConfigConsole(System.out);
 
-    private final OperationGraphBuilder graphBuilder = new OperationGraphBuilder();
     private final OperationScheduler basicScheduler = new BasicOperationScheduler();
-    private final OperationScheduler criticalPathScheduler = new CriticalPathScheduler();
     private final Lab6Runner lab6Runner = new Lab6Runner();
 
     private SystemConfig systemConfig = new SystemConfig();
@@ -62,7 +60,7 @@ public class Main {
     }
 
     private void run() {
-        System.out.println("ЛР-5 і ЛР-6: варіант 84");
+        System.out.println(consoleStyle.apply("ЛР-5 і ЛР-6: варіант 84", ConsoleStyle.HEADING));
         configConsole.printHelp();
 
         try (Scanner scanner = new Scanner(System.in)) {
@@ -120,24 +118,21 @@ public class Main {
 
         try {
             ExpressionNode root = new ExpressionParser(tokens).parse();
+            treePrinter.print("Дерево вхідного виразу", root, System.out);
+
             ExpressionNode parallel = runLab2(root);
             CommutativeTransformer.Result lab3Result = runLab3(parallel);
             DistributiveTransformer.Result lab4Result = runLab4(parallel);
 
-            ExpressionNode balanced = lab3Result.balancedRoot();
-            ExpressionNode distributive = lab4Result.bestForm().root();
+            FormSearchResult result = lab6Runner.run(
+                    parallel, lab3Result, lab4Result, systemConfig, System.out);
 
-            printExpressionTrees(parallel, balanced, distributive);
-            runLab5(parallel, balanced, distributive);
-            lab6Runner.run(parallel, lab3Result, lab4Result, systemConfig, System.out);
+            printBestForm(result);
         } catch (ArithmeticException exception) {
-            System.out.println("\nПомилка обчислення: " + exception.getMessage());
+            printError("Помилка обчислення: " + exception.getMessage());
+        } catch (IllegalArgumentException exception) {
+            printError("Помилка обробки виразу: " + exception.getMessage());
         }
-    }
-
-    private void printExpressionTrees(ExpressionNode parallel, ExpressionNode balanced, ExpressionNode distributive) {
-        List<String> titles = List.of("Паралельна форма ЛР-2", "Збалансоване дерево ЛР-3", "Обрана форма ЛР-4");
-        treePrinter.printSideBySide(titles, List.of(parallel, balanced, distributive));
     }
 
     private List<Token> runLab1(String input) {
@@ -166,49 +161,45 @@ public class Main {
         return new DistributiveTransformer().transform(input);
     }
 
-    private void runLab5(ExpressionNode parallel, ExpressionNode balanced, ExpressionNode distributive) {
-        try {
-            OperationGraph graph = graphBuilder.build(parallel);
-
-            FormSimulation lab2 = simulateForm("ЛР-2", graph);
-
-            if (lab2.result() != null) {
-                printSchedule(graph, lab2.result());
-            } else {
-                graphPrinter.printTable(graph, System.out);
-            }
-
-            FormSimulation lab3 = simulateForm("ЛР-3", graphBuilder.build(balanced));
-            FormSimulation lab4 = simulateForm("ЛР-4", graphBuilder.build(distributive));
-
-            metricsPrinter.printFormComparison(List.of(lab2, lab3, lab4), systemConfig, System.out);
-            saveGraph(graph);
-        } catch (IllegalArgumentException exception) {
-            System.out.println("Не вдалося побудувати або змоделювати граф операцій: " + exception.getMessage());
+    private void printBestForm(FormSearchResult result) {
+        if (result.bestForms().isEmpty()) {
+            return;
         }
+
+        FormEvaluation best = result.bestForms().get(0);
+
+        consoleStyle.heading("Найкраща форма (F" + best.form().id() + ")", System.out);
+        System.out.println("Вираз: " + best.form().expression());
+        System.out.println();
+
+        treePrinter.renderLines(best.form().root(), consoleStyle.useColor())
+                .forEach(System.out::println);
+
+        printSchedule(best);
+
+        saveGraph(best.graph());
     }
 
-    private FormSimulation simulateForm(String lab, OperationGraph graph) {
+    private void printSchedule(FormEvaluation evaluation) {
+        OperationGraph graph = evaluation.graph();
+        SimulationResult criticalPathResult = evaluation.simulationResult();
+
         try {
-            SimulationResult result = criticalPathScheduler.schedule(graph, systemConfig);
-            return new FormSimulation(lab, graph, result, null);
+            SimulationResult basicResult = basicScheduler.schedule(graph, systemConfig);
+
+            metricsPrinter.printScheduleComparison(
+                    graphPrinter.tableLines(graph),
+                    basicResult.totalTime(),
+                    criticalPathResult.totalTime(),
+                    "розклад за критичним шляхом",
+                    System.out);
         } catch (IllegalArgumentException exception) {
-            return new FormSimulation(lab, graph, null, exception.getMessage());
+            graphPrinter.printTable(graph, System.out);
+            printError("Не вдалося побудувати базовий розклад: " + exception.getMessage());
         }
-    }
 
-    private void printSchedule(OperationGraph graph, SimulationResult criticalPathResult) {
-        SimulationResult basicResult = basicScheduler.schedule(graph, systemConfig);
-
-        boolean criticalPathFaster = criticalPathResult.totalTime() < basicResult.totalTime();
-        SimulationResult selectedResult = criticalPathFaster ? criticalPathResult : basicResult;
-        String selectedScheduler = criticalPathFaster ? "розклад за критичним шляхом" : "базовий розклад";
-
-        metricsPrinter.printScheduleComparison(graphPrinter.tableLines(graph), basicResult.totalTime(),
-                criticalPathResult.totalTime(), selectedScheduler, System.out);
-
-        ganttPrinter.print(selectedResult, System.out);
-        metricsPrinter.print(PerformanceMetrics.calculate(graph, selectedResult), System.out);
+        ganttPrinter.print(criticalPathResult, System.out);
+        metricsPrinter.print(evaluation.metrics(), System.out);
     }
 
     private void saveGraph(OperationGraph graph) {
@@ -249,13 +240,17 @@ public class Main {
                 && Files.isRegularFile(directory.resolve("build.gradle"));
     }
 
+    private void printError(String message) {
+        System.out.println("\n" + consoleStyle.apply(message, ConsoleStyle.ERROR));
+    }
+
     private void printErrors(String expression, List<LexicalError> lexicalErrors, List<SyntaxError> syntaxErrors) {
         Set<Integer> positions = new HashSet<>();
 
         lexicalErrors.forEach(error -> positions.add(error.position()));
         syntaxErrors.forEach(error -> positions.add(error.getPosition()));
 
-        System.out.println("\nПомилки:");
+        System.out.println("\n" + consoleStyle.apply("Помилки:", ConsoleStyle.ERROR));
         System.out.println(expression);
 
         for (int i = 0; i <= expression.length(); i++) {

@@ -1,5 +1,8 @@
 package dev.nastiausenko.expression;
 
+import dev.nastiausenko.console.ConsoleLayout;
+import dev.nastiausenko.console.ConsoleStyle;
+import dev.nastiausenko.console.OperationColor;
 import dev.nastiausenko.lab4.DistributiveTransformer;
 
 import hu.webarticum.treeprinter.AnsiMode;
@@ -7,23 +10,25 @@ import hu.webarticum.treeprinter.SimpleTreeNode;
 import hu.webarticum.treeprinter.printer.traditional.TraditionalTreePrinter;
 import hu.webarticum.treeprinter.text.AnsiFormat;
 import hu.webarticum.treeprinter.text.ConsoleText;
-import hu.webarticum.treeprinter.text.TextUtil;
 
-import java.text.Normalizer;
+import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
 
 public class ExpressionTreePrinter {
 
-    private static final AnsiFormat TITLE_COLOR = AnsiFormat.BOLD.compose(AnsiFormat.BRIGHT_BLUE);
-    private static final AnsiFormat BEFORE_COLOR = AnsiFormat.BOLD.compose(AnsiFormat.BRIGHT_YELLOW);
-    private static final AnsiFormat AFTER_COLOR = AnsiFormat.BOLD.compose(AnsiFormat.BRIGHT_GREEN);
-    private static final AnsiFormat SEPARATOR_COLOR = AnsiFormat.BRIGHT_BLACK;
-    private static final String COLUMN_SEPARATOR = "   │   ";
+    private final ConsoleStyle style = new ConsoleStyle();
+    private final ConsoleLayout layout = new ConsoleLayout(style);
+
+    public void print(String title, ExpressionNode root, PrintStream out) {
+        style.heading(title, out);
+        out.println();
+        renderLines(root, style.useColor()).forEach(out::println);
+    }
 
     public void printTransformationLegend() {
-        System.out.println("Кольори перетворення: " + color("було", BEFORE_COLOR)
-                + " → " + color("стало", AFTER_COLOR) + ".");
+        System.out.println("Кольори перетворення: " + style.apply("було", ConsoleStyle.BEFORE)
+                + " → " + style.apply("стало", ConsoleStyle.AFTER) + ".");
     }
 
     public void printDistributiveForm(String title, DistributiveTransformer.Form form,
@@ -43,89 +48,47 @@ public class ExpressionTreePrinter {
 
         ExpressionNode changed = after;
         String expression = form.root().toInfixString((node, text) ->
-                node == changed ? color(text, AFTER_COLOR) : text);
+                node == changed ? style.apply(text, ConsoleStyle.AFTER) : text);
 
         System.out.println(title + ": " + expression);
-        System.out.println("  " + color("Отримано з форми " + (form.parentIndex() + 1), TITLE_COLOR)
+        System.out.println("  " + style.apply("Отримано з форми " + (form.parentIndex() + 1), ConsoleStyle.HEADING)
                 + ": " + form.rule());
-        System.out.println("  Перетворення: " + color(before.toInfixString(), BEFORE_COLOR)
-                + " → " + color(after.toInfixString(), AFTER_COLOR));
+        System.out.println("  Перетворення: " + style.apply(before.toInfixString(), ConsoleStyle.BEFORE)
+                + " → " + style.apply(after.toInfixString(), ConsoleStyle.AFTER));
     }
 
     public void printSideBySide(List<String> titles, List<ExpressionNode> roots) {
+        printSideBySide(titles, roots, System.out);
+    }
+
+    public void printSideBySide(List<String> titles, List<ExpressionNode> roots, PrintStream out) {
         validateInput(titles, roots);
 
         List<List<String>> columns = new ArrayList<>();
+
         for (int i = 0; i < roots.size(); i++) {
             List<String> column = new ArrayList<>();
-            column.add(color(titles.get(i), TITLE_COLOR));
+            column.add(style.apply(titles.get(i), ConsoleStyle.HEADING));
             column.add("");
-            column.addAll(render(roots.get(i)));
+            column.addAll(renderLines(roots.get(i), style.useColor()));
             columns.add(column);
         }
 
-        printColumns(columns);
+        out.println();
+        layout.columns(columns, out);
     }
 
-    private void printColumns(List<List<String>> columns) {
-        int height = maxHeight(columns);
+    public List<String> renderLines(ExpressionNode root, boolean useColor) {
+        TraditionalTreePrinter printer = new TraditionalTreePrinter(
+                useColor ? AnsiMode.ENABLED : AnsiMode.DISABLED, ConsoleStyle.SEPARATOR);
 
-        int[] widths = columns.stream()
-                .mapToInt(this::columnWidth)
-                .toArray();
-
-        System.out.println();
-
-        for (int row = 0; row < height; row++) {
-            System.out.println(formatRow(columns, widths, row).stripTrailing());
-        }
-    }
-
-    private String formatRow(List<List<String>> columns, int[] widths, int row) {
-        StringBuilder line = new StringBuilder();
-
-        for (int i = 0; i < columns.size(); i++) {
-            String text = getLine(columns.get(i), row);
-
-            line.append(text);
-
-            if (i < columns.size() - 1) {
-                int padding = widths[i] - visibleWidth(text);
-
-                line.append(" ".repeat(padding)).append(color(COLUMN_SEPARATOR, SEPARATOR_COLOR));
-            }
-        }
-
-        return line.toString();
-    }
-
-    private String getLine(List<String> column, int row) {
-        return row < column.size() ? column.get(row) : "";
-    }
-
-    private int maxHeight(List<List<String>> columns) {
-        return columns.stream()
-                .mapToInt(List::size)
-                .max()
-                .orElse(0);
-    }
-
-    private int columnWidth(List<String> column) {
-        return column.stream()
-                .mapToInt(this::visibleWidth)
-                .max()
-                .orElse(0);
-    }
-
-    private List<String> render(ExpressionNode root) {
-        TraditionalTreePrinter printer = new TraditionalTreePrinter(AnsiMode.ENABLED, SEPARATOR_COLOR);
         String drawing = printer.stringify(toLibraryNode(root));
-
-        return normalize(drawing).lines().toList();
+        return ConsoleStyle.normalize(drawing).lines().toList();
     }
 
     private SimpleTreeNode toLibraryNode(ExpressionNode root) {
-        SimpleTreeNode node = new SimpleTreeNode(ConsoleText.of(nodeLabel(root)).format(nodeColor(root)));
+        SimpleTreeNode node = new SimpleTreeNode(
+                ConsoleText.of(nodeLabel(root)).format(nodeColor(root)));
 
         for (ExpressionNode child : root.getChildren()) {
             node.addChild(toLibraryNode(child));
@@ -140,31 +103,15 @@ public class ExpressionTreePrinter {
 
     private AnsiFormat nodeColor(ExpressionNode node) {
         return switch (node.getType()) {
-            case NUMBER, CONSTANT -> AnsiFormat.GREEN;
-            case IDENTIFIER -> AnsiFormat.CYAN;
-            case FUNCTION -> AnsiFormat.MAGENTA;
-            default -> AnsiFormat.YELLOW;
+            case NUMBER, CONSTANT -> ConsoleStyle.LITERAL;
+            case IDENTIFIER -> ConsoleStyle.OPERAND;
+            default -> OperationColor.forSymbol(node.getValue()).foreground();
         };
     }
 
-    private String color(String text, AnsiFormat format) {
-        return normalize(ConsoleText.of(text).format(format).ansi());
-    }
-
-    private int visibleWidth(String text) {
-        String plain = normalize(TextUtil.ansiToPlain(text));
-
-        return plain.codePointCount(0, plain.length());
-    }
-
-    private String normalize(String text) {
-        return Normalizer.normalize(text, Normalizer.Form.NFC);
-    }
-
-
     private void validateInput(List<String> titles, List<ExpressionNode> roots) {
         if (roots.isEmpty() || titles.size() != roots.size()) {
-            throw new IllegalArgumentException();
+            throw new IllegalArgumentException("Кількість заголовків має відповідати кількості дерев");
         }
     }
 }
