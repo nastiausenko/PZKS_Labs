@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Architecture-dependent priority, not a proof about descendants of a graph. */
 public record ArchitectureEstimate(long lowerBound, long estimatedTime, long sequentialTime,
                                    int operations, boolean schedulable) {
     public static ArchitectureEstimate calculate(OperationGraph graph, SystemConfig config) {
@@ -19,7 +18,6 @@ public record ArchitectureEstimate(long lowerBound, long estimatedTime, long seq
         Map<OperationType, Integer> counts = new EnumMap<>(OperationType.class);
         Map<OperationType, TreeMap<Long, Integer>> demand = new EnumMap<>(OperationType.class);
 
-        // ASAP times assume unlimited resources and expose simultaneous demand.
         for (Operation operation : graph.operations()) {
             long start = operation.dependencies().stream().mapToLong(finishes::get).max().orElse(0);
             int duration = config.getDuration(operation.type());
@@ -58,7 +56,6 @@ public record ArchitectureEstimate(long lowerBound, long estimatedTime, long seq
             contention = Math.max(contention, divideUp(excessWork, units));
         }
 
-        // Only bound is a lower bound. Adding contention is a ranking heuristic.
         return new ArchitectureEstimate(bound, bound + contention, work, graph.operations().size(), true);
     }
 

@@ -20,7 +20,6 @@ import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.Set;
 
-/** Bounded best-first search with on-demand local rewrites and architecture-aware priorities. */
 public final class DirectedFormSearch {
     private static final int EXPLORATION_INTERVAL = 8;
     private static final Comparator<Candidate> BY_DEPTH = Comparator
@@ -76,8 +75,6 @@ public final class DirectedFormSearch {
                 steps.add(current.step());
                 evaluations.add(evaluator.evaluate(current.form(), config));
 
-                // These estimates cannot safely prune descendants: a rewrite may
-                // reduce the critical path or change the operation-type demand.
                 if (seen.size() >= limits.maxCandidates()) {
                     reasons.add(StopReason.CANDIDATES);
                     continue;
