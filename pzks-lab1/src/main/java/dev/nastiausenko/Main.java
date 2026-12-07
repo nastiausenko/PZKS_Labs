@@ -54,6 +54,9 @@ public class Main {
     private final Lab6Runner lab6Runner = new Lab6Runner();
 
     private SystemConfig systemConfig = new SystemConfig();
+    private SearchMode searchMode = SearchMode.COMPARE;
+
+    private enum SearchMode { EXHAUSTIVE, DIRECTED, COMPARE }
 
     public static void main(String[] args) {
         new Main().run();
@@ -62,6 +65,7 @@ public class Main {
     private void run() {
         System.out.println(consoleStyle.apply("ЛР-5 і ЛР-6: варіант 84", ConsoleStyle.HEADING));
         configConsole.printHelp();
+        printSearchHelp();
 
         try (Scanner scanner = new Scanner(System.in)) {
             while (true) {
@@ -92,15 +96,42 @@ public class Main {
             case ":config" -> systemConfig = configConsole.configure(scanner, systemConfig);
             case ":system" -> configConsole.printConfig(systemConfig);
             case ":reset" -> resetConfig();
-            case ":help" -> configConsole.printHelp();
+            case ":help" -> {
+                configConsole.printHelp();
+                printSearchHelp();
+            }
+            case ":search" -> printSearchHelp();
             default -> {
-                if (command.matches(":config\\s+.*")) {
+                if (command.matches(":search\\s+.*")) {
+                    configureSearch(command);
+                } else if (command.matches(":config\\s+.*")) {
                     configConsole.edit(command, systemConfig);
                 } else {
                     System.out.println("Невідома команда. Введіть :help для перегляду команд.");
                 }
             }
         }
+    }
+
+    private void configureSearch(String command) {
+        SearchMode selected = switch (command.strip().replaceAll("\\s+", " ")) {
+            case ":search exhaustive" -> SearchMode.EXHAUSTIVE;
+            case ":search directed" -> SearchMode.DIRECTED;
+            case ":search compare" -> SearchMode.COMPARE;
+            default -> null;
+        };
+        if (selected == null) {
+            System.out.println("Режими пошуку: :search exhaustive, :search directed, :search compare.");
+            return;
+        }
+        searchMode = selected;
+        System.out.println("Режим ЛР-6: " + searchMode.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    private void printSearchHelp() {
+        System.out.println("\nЛР-6: :search exhaustive – перебір; :search directed – направлений пошук;");
+        System.out.println(":search compare – порівняння обох способів (поточний режим: "
+                + searchMode.name().toLowerCase(java.util.Locale.ROOT) + ").");
     }
 
     private void resetConfig() {
@@ -121,11 +152,16 @@ public class Main {
             treePrinter.print("Дерево вхідного виразу", root, System.out);
 
             ExpressionNode parallel = runLab2(root);
-            CommutativeTransformer.Result lab3Result = runLab3(parallel);
-            DistributiveTransformer.Result lab4Result = runLab4(parallel);
-
-            FormSearchResult result = lab6Runner.run(
-                    parallel, lab3Result, lab4Result, systemConfig, System.out);
+            FormSearchResult result;
+            if (searchMode == SearchMode.DIRECTED) {
+                result = lab6Runner.runDirected(parallel, systemConfig, System.out).searchResult();
+            } else {
+                CommutativeTransformer.Result lab3Result = runLab3(parallel);
+                DistributiveTransformer.Result lab4Result = runLab4(parallel);
+                result = searchMode == SearchMode.EXHAUSTIVE
+                        ? lab6Runner.run(parallel, lab3Result, lab4Result, systemConfig, System.out)
+                        : lab6Runner.compare(parallel, lab3Result, lab4Result, systemConfig, System.out).selectedResult();
+            }
 
             printBestForm(result);
         } catch (ArithmeticException exception) {
@@ -168,7 +204,7 @@ public class Main {
 
         FormEvaluation best = result.bestForms().get(0);
 
-        consoleStyle.heading("Найкраща форма (F" + best.form().id() + ")", System.out);
+        consoleStyle.heading("Найкраща знайдена форма (" + best.form().label() + ")", System.out);
         System.out.println("Вираз: " + best.form().expression());
         System.out.println();
 

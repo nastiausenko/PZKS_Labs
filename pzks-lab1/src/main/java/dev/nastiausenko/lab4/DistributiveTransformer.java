@@ -1,6 +1,7 @@
 package dev.nastiausenko.lab4;
 
 import dev.nastiausenko.expression.ExpressionNode;
+import dev.nastiausenko.expression.ExpressionTransformation;
 import dev.nastiausenko.lab1.lexer.TokenType;
 
 import java.util.ArrayList;
@@ -55,6 +56,16 @@ public class DistributiveTransformer {
         }
 
         return new Result(List.copyOf(search.forms), search.truncated);
+    }
+
+    /** Generates only one-step expansions, reusing the same rules as the full traversal. */
+    public ExpressionTransformation.Batch nextForms(ExpressionNode root) {
+        Objects.requireNonNull(root, "Вхідне дерево не задано");
+        Search search = new Search(root);
+        generateExpansions(root, root, new ArrayList<>(), 0, search);
+        List<ExpressionTransformation> transformations = search.forms.stream().skip(1)
+                .map(form -> new ExpressionTransformation(form.root(), form.rule(), form.path())).toList();
+        return new ExpressionTransformation.Batch(transformations, search.attempts, search.truncated);
     }
 
     private void generateExpansions(ExpressionNode root, ExpressionNode node,

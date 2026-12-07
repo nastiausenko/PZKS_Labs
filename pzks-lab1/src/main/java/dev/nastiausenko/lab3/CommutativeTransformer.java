@@ -1,6 +1,7 @@
 package dev.nastiausenko.lab3;
 
 import dev.nastiausenko.expression.ExpressionNode;
+import dev.nastiausenko.expression.ExpressionTransformation;
 import dev.nastiausenko.lab1.lexer.TokenType;
 
 import java.util.ArrayList;
@@ -61,6 +62,11 @@ public class CommutativeTransformer {
                 generated.forms(),
                 generated.truncated()
         );
+    }
+
+    /** Generates only immediate neighbours, without traversing the whole search space. */
+    public ExpressionTransformation.Batch nextForms(ExpressionNode root) {
+        return formGenerator.nextForms(Objects.requireNonNull(root, "Вхідне дерево не задано"));
     }
 
     private Term transformNode(ExpressionNode node, List<TermGroup> groups) {

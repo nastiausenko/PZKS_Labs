@@ -1,7 +1,7 @@
 package dev.nastiausenko.lab6;
 
 import dev.nastiausenko.expression.ExpressionNode;
-import dev.nastiausenko.lab1.lexer.TokenType;
+import dev.nastiausenko.expression.ExpressionTreeUtils.Structure;
 import dev.nastiausenko.lab3.CommutativeTransformer;
 import dev.nastiausenko.lab4.DistributiveTransformer;
 
@@ -49,13 +49,6 @@ public class ExpressionFormCollector {
     }
 
     private record CollectedForm(ExpressionNode root, EnumSet<FormSource> sources) { }
-
-    private record Structure(TokenType type, String value, List<Structure> children) {
-        private static Structure of(ExpressionNode node) {
-            return new Structure(node.getType(), node.getValue(),
-                    node.getChildren().stream().map(Structure::of).toList());
-        }
-    }
 
     public record Result(List<ExpressionForm> forms, boolean lab3Truncated, boolean lab4Truncated) {
         public Result {

@@ -1,6 +1,7 @@
 package dev.nastiausenko.lab3;
 
 import dev.nastiausenko.expression.ExpressionNode;
+import dev.nastiausenko.expression.ExpressionTransformation;
 import dev.nastiausenko.lab1.lexer.TokenType;
 import dev.nastiausenko.lab3.CommutativeTransformer.Form;
 
@@ -37,6 +38,14 @@ final class CommutativeFormGenerator {
         }
 
         return new Result(List.copyOf(search.forms), search.truncated);
+    }
+
+    ExpressionTransformation.Batch nextForms(ExpressionNode root) {
+        Search search = new Search(root);
+        generateAtNode(root, root, new ArrayList<>(), 0, search);
+        List<ExpressionTransformation> transformations = search.forms.stream().skip(1)
+                .map(form -> new ExpressionTransformation(form.root(), form.rule(), form.path())).toList();
+        return new ExpressionTransformation.Batch(transformations, search.attempts, search.truncated);
     }
 
     private void generateAtNode(ExpressionNode root, ExpressionNode node, List<Integer> path,

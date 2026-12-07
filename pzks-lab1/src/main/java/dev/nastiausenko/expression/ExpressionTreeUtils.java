@@ -33,4 +33,12 @@ public final class ExpressionTreeUtils {
         parent.getChildren().set(path.get(path.size() - 1), replacement);
         return copy;
     }
+
+    /** Ordered tree identity; positions in the input string are deliberately ignored. */
+    public record Structure(TokenType type, String value, List<Structure> children) {
+        public static Structure of(ExpressionNode node) {
+            return new Structure(node.getType(), node.getValue(),
+                    node.getChildren().stream().map(Structure::of).toList());
+        }
+    }
 }

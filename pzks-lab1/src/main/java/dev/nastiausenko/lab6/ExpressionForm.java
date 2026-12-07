@@ -28,4 +28,8 @@ public record ExpressionForm(int id, Set<FormSource> sources, ExpressionNode roo
     public String expression() {
         return root.toInfixString();
     }
+
+    public String label() {
+        return (sources.contains(FormSource.DIRECTED_SEARCH) ? "D" : "F") + id;
+    }
 }
