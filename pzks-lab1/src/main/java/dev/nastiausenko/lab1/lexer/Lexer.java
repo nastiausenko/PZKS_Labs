@@ -1,4 +1,4 @@
-package dev.nastiausenko.lexer;
+package dev.nastiausenko.lab1.lexer;
 
 import java.util.ArrayList;
 import java.util.List;

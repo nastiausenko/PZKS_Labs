@@ -1,6 +1,7 @@
-package dev.nastiausenko.expression;
+package dev.nastiausenko.lab2;
 
-import dev.nastiausenko.lexer.TokenType;
+import dev.nastiausenko.expression.ExpressionNode;
+import dev.nastiausenko.lab1.lexer.TokenType;
 
 import java.util.ArrayList;
 import java.util.Comparator;
