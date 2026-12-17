@@ -1,6 +1,7 @@
 package dev.nastiausenko.expression;
 
 import dev.nastiausenko.lab3.CommutativeTransformer;
+import dev.nastiausenko.lab4.DistributiveTransformer;
 
 import hu.webarticum.treeprinter.AnsiMode;
 import hu.webarticum.treeprinter.SimpleTreeNode;
@@ -17,141 +18,40 @@ import java.util.stream.Collectors;
 public class ExpressionTreePrinter {
 
     private static final AnsiFormat TITLE_COLOR = AnsiFormat.BOLD.compose(AnsiFormat.BRIGHT_BLUE);
-    private static final AnsiFormat TERM_COLOR = AnsiFormat.BOLD.compose(AnsiFormat.BRIGHT_CYAN);
+    private static final AnsiFormat BEFORE_COLOR = AnsiFormat.BOLD.compose(AnsiFormat.BRIGHT_YELLOW);
+    private static final AnsiFormat AFTER_COLOR = AnsiFormat.BOLD.compose(AnsiFormat.BRIGHT_GREEN);
     private static final AnsiFormat SEPARATOR_COLOR = AnsiFormat.BRIGHT_BLACK;
     private static final String COLUMN_SEPARATOR = "   │   ";
 
-    public void printLegend() {
-        System.out.println("Кольори: "
-                        + color("операції", AnsiFormat.YELLOW) + ", "
-                        + color("змінні", AnsiFormat.CYAN) + ", "
-                        + color("числа й константи", AnsiFormat.GREEN) + ", "
-                        + color("функції", AnsiFormat.MAGENTA) + "."
-        );
+    public void printTransformationLegend() {
+        System.out.println("Кольори перетворення: " + color("було", BEFORE_COLOR)
+                + " → " + color("стало", AFTER_COLOR) + ".");
     }
 
-    public void printTermGroups(List<CommutativeTransformer.TermGroup> groups, ExpressionNode input) {
-        printColumns(List.of(buildTermColumn(groups, input, false), buildTermColumn(groups, input, true)));
-    }
-
-    private List<String> buildTermColumn(List<CommutativeTransformer.TermGroup> groups, ExpressionNode input, boolean sorted) {
-        String title = sorted ? "Сортування за спаданням ваги:" : "Виділення термів і визначення ваг:";
-        List<String> column = new ArrayList<>();
-        column.add(color(title, TITLE_COLOR));
-        column.add("");
-
-        if (groups.isEmpty()) {
-            column.add(formatTerm(1, input.toInfixString(), input.getOperationCount()));
-            return column;
+    public void printDistributiveForm(String title, DistributiveTransformer.Form form,
+                                      List<DistributiveTransformer.Form> forms) {
+        if (form.parentIndex() < 0) {
+            System.out.println(title + ": " + form.root().toInfixString());
+            return;
         }
 
-        for (int i = 0; i < groups.size(); i++) {
-            CommutativeTransformer.TermGroup group = groups.get(i);
-            column.add(color("  Група " + (i + 1), TITLE_COLOR));
-            column.add(sorted ? "" : color("    Вираз: " + group.expression(), SEPARATOR_COLOR));
+        ExpressionNode before = forms.get(form.parentIndex()).root();
+        ExpressionNode after = form.root();
 
-            List<CommutativeTransformer.Term> terms = sorted ? group.sortedTerms() : group.terms();
-            for (CommutativeTransformer.Term term : terms) {
-                int termNumber = group.terms().indexOf(term) + 1;
-                column.add(formatTerm(termNumber, term.expression(), term.weight()));
-            }
-
-            column.add("");
+        for (int child : form.path()) {
+            before = before.getChildren().get(child);
+            after = after.getChildren().get(child);
         }
 
-        return column;
-    }
+        ExpressionNode changed = after;
+        String expression = form.root().toInfixString((node, text) ->
+                node == changed ? color(text, AFTER_COLOR) : text);
 
-    private String formatTerm(int termNumber, String expression, int weight) {
-        String label = "⟦ T" + termNumber + ": " + expression + " ⟧";
-        String weightLabel = "вага: " + weight;
-
-        return "    " + color(label, TERM_COLOR) + "  " + color(weightLabel, AnsiFormat.YELLOW);
-    }
-
-    public void printBalancingSteps(List<CommutativeTransformer.TermGroup> groups) {
-        boolean hasGroups = false;
-
-        for (int i = 0; i < groups.size(); i++) {
-            CommutativeTransformer.TermGroup group = groups.get(i);
-
-            if (group.terms().size() < 2) {
-                continue;
-            }
-
-            hasGroups = true;
-            ExpressionNode before = skipUnaryMinus(group.originalRoot());
-            ExpressionNode after = skipUnaryMinus(group.balancedRoot());
-            ExpressionNode left = after.getChildren().get(0);
-            ExpressionNode right = after.getChildren().get(1);
-            List<String> balancedOrder = new ArrayList<>();
-            collectTermLabels(group.balancedRoot(), group.terms(), balancedOrder);
-
-            System.out.println(color("  Група " + (i + 1), TITLE_COLOR));
-            String sortedOrder = termOrder(group.sortedTerms(), group);
-            String finalOrder = String.join(", ", balancedOrder);
-
-            System.out.println(sortedOrder.equals(finalOrder)
-                    ? "    Порядок термів збережено: " + color(finalOrder, TERM_COLOR)
-                    : "    Перестановка для балансування (комутативність): "
-                            + color(sortedOrder, TERM_COLOR) + " → " + color(finalOrder, TERM_COLOR));
-            System.out.println("    Розподіл: ліва " + formatBranchTerms(left, group)
-                    + "  │  права " + formatBranchTerms(right, group));
-            System.out.println("    Структура піддерева: " + group.balancedRoot().toInfixString());
-            System.out.printf("    Ваги гілок ЛР-2 → ЛР-3%s: %s → %s%n",
-                    group.originalRoot().isUnaryMinus() || group.balancedRoot().isUnaryMinus()
-                            ? " (без зовнішнього унарного мінуса)" : "",
-                    formatBranchWeights(before), formatBranchWeights(after));
-        }
-
-        if (!hasGroups) {
-            System.out.println("  Немає груп із двома або більше термами для балансування.");
-        }
-    }
-
-    private String termOrder(List<CommutativeTransformer.Term> terms,
-                             CommutativeTransformer.TermGroup group) {
-        return terms.stream()
-                .map(term -> "T" + (group.terms().indexOf(term) + 1))
-                .collect(Collectors.joining(", "));
-    }
-
-    private String formatBranchTerms(ExpressionNode branch, CommutativeTransformer.TermGroup group) {
-        List<String> labels = new ArrayList<>();
-        collectTermLabels(branch, group.terms(), labels);
-
-        return color("⟦ " + String.join(", ", labels) + " ⟧", TERM_COLOR)
-                + " (вага: " + branch.getOperationCount() + ")";
-    }
-
-    private void collectTermLabels(ExpressionNode node, List<CommutativeTransformer.Term> terms,
-                                   List<String> labels) {
-        for (int i = 0; i < terms.size(); i++) {
-            if (node == terms.get(i).balancedRoot()) {
-                labels.add("T" + (i + 1));
-                return;
-            }
-        }
-
-        for (ExpressionNode child : node.getChildren()) {
-            collectTermLabels(child, terms, labels);
-        }
-    }
-
-    private ExpressionNode skipUnaryMinus(ExpressionNode root) {
-        while (root.isUnaryMinus()) {
-            root = root.getChildren().get(0);
-        }
-
-        return root;
-    }
-
-    private String formatBranchWeights(ExpressionNode root) {
-        int left = root.getChildren().get(0).getOperationCount();
-        int right = root.getChildren().get(1).getOperationCount();
-
-        return color(left + " і " + right + " (різниця: " + Math.abs(left - right) + ")",
-                AnsiFormat.YELLOW);
+        System.out.println(title + ": " + expression);
+        System.out.println("  " + color("Отримано з форми " + (form.parentIndex() + 1), TITLE_COLOR)
+                + ": " + form.rule());
+        System.out.println("  Перетворення: " + color(before.toInfixString(), BEFORE_COLOR)
+                + " → " + color(after.toInfixString(), AFTER_COLOR));
     }
 
     public void printSideBySide(List<String> titles, List<ExpressionNode> roots) {

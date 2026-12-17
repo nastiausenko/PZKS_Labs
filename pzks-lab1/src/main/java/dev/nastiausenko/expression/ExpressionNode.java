@@ -5,6 +5,7 @@ import dev.nastiausenko.lab1.lexer.TokenType;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 public class ExpressionNode {
@@ -67,32 +68,36 @@ public class ExpressionNode {
     }
 
     public String toInfixString() {
-        if (isLeaf()) {
-            return value;
-        }
-
-        if (isUnaryMinus()) {
-            return "(-" + children.get(0).toInfixString() + ")";
-        }
-
-        if (type == TokenType.FUNCTION) {
-            return formatFunction();
-        }
-
-        return formatBinaryOperator();
+        return toInfixString((node, expression) -> expression);
     }
 
-    private String formatFunction() {
+    public String toInfixString(BiFunction<ExpressionNode, String, String> formatter) {
+        String expression;
+
+        if (isLeaf()) {
+            expression = value;
+        } else if (isUnaryMinus()) {
+            expression = "(-" + children.get(0).toInfixString(formatter) + ")";
+        } else if (type == TokenType.FUNCTION) {
+            expression = formatFunction(formatter);
+        } else {
+            expression = formatBinaryOperator(formatter);
+        }
+
+        return formatter.apply(this, expression);
+    }
+
+    private String formatFunction(BiFunction<ExpressionNode, String, String> formatter) {
         String arguments = children.stream()
-                .map(ExpressionNode::toInfixString)
+                .map(child -> child.toInfixString(formatter))
                 .collect(Collectors.joining(", "));
 
         return value + "(" + arguments + ")";
     }
 
-    private String formatBinaryOperator() {
-        String left = children.get(0).toInfixString();
-        String right = children.get(1).toInfixString();
+    private String formatBinaryOperator(BiFunction<ExpressionNode, String, String> formatter) {
+        String left = children.get(0).toInfixString(formatter);
+        String right = children.get(1).toInfixString(formatter);
 
         return "(" + left + " " + value + " " + right + ")";
     }
