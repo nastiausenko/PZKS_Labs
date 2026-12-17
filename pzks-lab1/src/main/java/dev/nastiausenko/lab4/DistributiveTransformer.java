@@ -1,6 +1,7 @@
 package dev.nastiausenko.lab4;
 
 import dev.nastiausenko.expression.ExpressionNode;
+import dev.nastiausenko.expression.ExpressionTransformation;
 import dev.nastiausenko.lab1.lexer.TokenType;
 
 import java.util.ArrayList;
@@ -9,6 +10,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+
+import static dev.nastiausenko.expression.ExpressionTreeUtils.replace;
 
 public class DistributiveTransformer {
     private static final int LEFT = 0;
@@ -53,6 +56,16 @@ public class DistributiveTransformer {
         }
 
         return new Result(List.copyOf(search.forms), search.truncated);
+    }
+
+    /** Generates only one-step expansions, reusing the same rules as the full traversal. */
+    public ExpressionTransformation.Batch nextForms(ExpressionNode root) {
+        Objects.requireNonNull(root, "Вхідне дерево не задано");
+        Search search = new Search(root);
+        generateExpansions(root, root, new ArrayList<>(), 0, search);
+        List<ExpressionTransformation> transformations = search.forms.stream().skip(1)
+                .map(form -> new ExpressionTransformation(form.root(), form.rule(), form.path())).toList();
+        return new ExpressionTransformation.Batch(transformations, search.attempts, search.truncated);
     }
 
     private void generateExpansions(ExpressionNode root, ExpressionNode node,
@@ -125,23 +138,6 @@ public class DistributiveTransformer {
                 left.copy(),
                 right.copy()
         );
-    }
-
-    private ExpressionNode replace(ExpressionNode root, List<Integer> path, ExpressionNode replacement) {
-        if (path.isEmpty()) {
-            return replacement;
-        }
-
-        ExpressionNode copy = root.copy();
-        ExpressionNode parent = copy;
-
-        for (int i = 0; i < path.size() - 1; i++) {
-            parent = parent.getChildren().get(path.get(i));
-        }
-
-        parent.getChildren().set(path.get(path.size() - 1), replacement);
-
-        return copy;
     }
 
     private final class Search {

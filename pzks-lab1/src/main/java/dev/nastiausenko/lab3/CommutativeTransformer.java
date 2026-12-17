@@ -1,6 +1,7 @@
 package dev.nastiausenko.lab3;
 
 import dev.nastiausenko.expression.ExpressionNode;
+import dev.nastiausenko.expression.ExpressionTransformation;
 import dev.nastiausenko.lab1.lexer.TokenType;
 
 import java.util.ArrayList;
@@ -10,7 +11,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.PriorityQueue;
 
+import static dev.nastiausenko.expression.ExpressionTreeUtils.binary;
+
 public class CommutativeTransformer {
+    private static final int DEFAULT_MAX_FORMS = 64;
+    private static final int DEFAULT_MAX_OPERATIONS = 256;
+    private static final int DEFAULT_MAX_ATTEMPTS = 10_000;
 
     private static final Comparator<Term> BY_WEIGHT = Comparator
             .comparingInt(Term::weight)
@@ -32,17 +38,35 @@ public class CommutativeTransformer {
                     Comparator.comparingInt(ExpressionNode::getWidth).reversed()
             );
 
+    private final CommutativeFormGenerator formGenerator;
+
+    public CommutativeTransformer() {
+        this(DEFAULT_MAX_FORMS, DEFAULT_MAX_OPERATIONS, DEFAULT_MAX_ATTEMPTS);
+    }
+
+    public CommutativeTransformer(int maxForms, int maxOperations, int maxAttempts) {
+        formGenerator = new CommutativeFormGenerator(maxForms, maxOperations, maxAttempts);
+    }
+
     public Result transform(ExpressionNode root) {
         Objects.requireNonNull(root, "Вхідне дерево не задано");
 
+        CommutativeFormGenerator.Result generated = formGenerator.generate(root);
         List<TermGroup> groups = new ArrayList<>();
         Term result = transformNode(root, groups);
 
         return new Result(
                 result.sortedRoot().copy(),
                 result.balancedRoot().copy(),
-                List.copyOf(groups)
+                List.copyOf(groups),
+                generated.forms(),
+                generated.truncated()
         );
+    }
+
+    /** Generates only immediate neighbours, without traversing the whole search space. */
+    public ExpressionTransformation.Batch nextForms(ExpressionNode root) {
+        return formGenerator.nextForms(Objects.requireNonNull(root, "Вхідне дерево не задано"));
     }
 
     private Term transformNode(ExpressionNode node, List<TermGroup> groups) {
@@ -371,19 +395,6 @@ public class CommutativeTransformer {
         );
     }
 
-    private ExpressionNode binary(TokenType type, ExpressionNode left, ExpressionNode right, int position) {
-        String value = switch (type) {
-            case PLUS -> "+";
-            case MINUS -> "-";
-            case MULTIPLY -> "*";
-            default -> throw new IllegalArgumentException(
-                    "Неочікувана операція: " + type
-            );
-        };
-
-        return new ExpressionNode(type, value, position, left, right);
-    }
-
     public record Term(ExpressionNode sortedRoot, ExpressionNode balancedRoot, boolean negative) {
         public int weight() {
             return sortedRoot.getOperationCount();
@@ -414,5 +425,12 @@ public class CommutativeTransformer {
         }
     }
 
-    public record Result(ExpressionNode sortedRoot, ExpressionNode balancedRoot, List<TermGroup> groups) { }
+    public record Form(ExpressionNode root, int parentIndex, String rule, List<Integer> path) {
+        public Form {
+            path = List.copyOf(path);
+        }
+    }
+
+    public record Result(ExpressionNode sortedRoot, ExpressionNode balancedRoot, List<TermGroup> groups,
+                         List<Form> forms, boolean truncated) { }
 }

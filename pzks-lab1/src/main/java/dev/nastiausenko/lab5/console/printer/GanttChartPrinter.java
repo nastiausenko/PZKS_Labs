@@ -1,12 +1,14 @@
 package dev.nastiausenko.lab5.console.printer;
 
+import dev.nastiausenko.console.ConsoleStyle;
+import dev.nastiausenko.console.ConsoleFormat;
+import dev.nastiausenko.console.OperationColor;
 import dev.nastiausenko.lab5.graph.Operation;
 import dev.nastiausenko.lab5.graph.OperationType;
 import dev.nastiausenko.lab5.simulation.OperationUnit;
 import dev.nastiausenko.lab5.simulation.ScheduledOperation;
 import dev.nastiausenko.lab5.simulation.SimulationResult;
 import hu.webarticum.treeprinter.text.AnsiFormat;
-import hu.webarticum.treeprinter.text.ConsoleText;
 
 import java.io.PrintStream;
 import java.util.ArrayList;
@@ -18,27 +20,28 @@ import java.util.NavigableMap;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
+import static dev.nastiausenko.console.ConsoleStyle.center;
+
 public final class GanttChartPrinter {
     private static final int MAX_INDIVIDUAL_TICKS = 48;
-    private static final int CONSOLE_WIDTH = 160;
     private static final int MIN_CELL_WIDTH = 8;
 
-    private static final String IDLE = "—";
-    private static final AnsiFormat GRID = AnsiFormat.BRIGHT_BLACK;
-    private static final AnsiFormat BAR_TEXT = AnsiFormat.BLACK;
+    private static final String IDLE = ConsoleFormat.UNDEFINED;
+    private static final AnsiFormat GRID = ConsoleStyle.SEPARATOR;
+    private static final AnsiFormat BAR_TEXT = ConsoleStyle.BAR_TEXT;
 
-    private final boolean useColor;
+    private final ConsoleStyle style;
 
     public GanttChartPrinter() {
-        this(System.getenv().getOrDefault("NO_COLOR", "").isEmpty());
+        this(ConsoleStyle.colorsEnabledByDefault());
     }
 
-    GanttChartPrinter(boolean useColor) {
-        this.useColor = useColor;
+    public GanttChartPrinter(boolean useColor) {
+        this.style = new ConsoleStyle(useColor);
     }
 
     public void print(SimulationResult result, PrintStream out) {
-        out.println("\n" + style("Діаграма Ганта", AnsiFormat.BOLD));
+        style.heading("Діаграма Ганта", out);
 
         if (result.totalTime() == 0) {
             printEmptyChart(result, out);
@@ -150,7 +153,7 @@ public final class GanttChartPrinter {
         int maxUnitName = result.units().stream().mapToInt(unit -> unit.getName().length()).max().orElse(0);
         int labelWidth = Math.max("Такт".length(), maxUnitName) + 2;
         int cellWidth = calculateCellWidth(result, columns);
-        int columnsPerSection = Math.max(1, (CONSOLE_WIDTH - labelWidth - 1) / cellWidth);
+        int columnsPerSection = Math.max(1, (ConsoleStyle.MAX_LINE_WIDTH - labelWidth - 1) / cellWidth);
 
         return new ChartLayout(labelWidth, cellWidth, columnsPerSection);
     }
@@ -186,7 +189,7 @@ public final class GanttChartPrinter {
         printRowLabel("Такт", layout, out);
 
         for (Column column : columns) {
-            out.print(style(center(column.label(), layout.cellWidth(), " "), AnsiFormat.BOLD));
+            out.print(style.apply(center(column.label(), layout.cellWidth(), " "), ConsoleStyle.TABLE_HEADER));
         }
 
         out.println();
@@ -194,7 +197,7 @@ public final class GanttChartPrinter {
         String horizontal = "─".repeat(layout.labelWidth());
         String grid = center("┬", layout.cellWidth(), "─").repeat(columns.size());
 
-        out.println(style(horizontal + "┼" + grid, GRID));
+        out.println(style.apply(horizontal + "┼" + grid, GRID));
     }
 
     private void printRow(OperationUnit unit, NavigableMap<Integer, Span> spans, int first, int sectionEnd,
@@ -207,7 +210,7 @@ public final class GanttChartPrinter {
             var entry = spans.floorEntry(column);
 
             if (entry == null || entry.getValue().end() <= column) {
-                out.print(style(center(IDLE, layout.cellWidth(), " "), GRID));
+                out.print(style.apply(center(IDLE, layout.cellWidth(), " "), GRID));
                 column++;
                 continue;
             }
@@ -238,18 +241,18 @@ public final class GanttChartPrinter {
 
     private void printRowLabel(String label, ChartLayout layout, PrintStream out) {
         String format = "%-" + layout.labelWidth() + "s";
-        out.print(style(format.formatted(label), AnsiFormat.BOLD) + style("│", GRID));
+        out.print(style.apply(format.formatted(label), ConsoleStyle.TABLE_HEADER) + style.apply("│", GRID));
     }
 
     private void printFooter(int columnCount, ChartLayout layout, PrintStream out) {
         String horizontal = "─".repeat(layout.labelWidth());
         String grid = "─".repeat(layout.cellWidth() * columnCount);
 
-        out.println(style(horizontal + "┴" + grid, GRID));
+        out.println(style.apply(horizontal + "┴" + grid, GRID));
     }
 
     private void printLegend(PrintStream out, boolean hasFunctionUnits) {
-        if (useColor) {
+        if (style.useColor()) {
             printLegendItem(out, OperationType.ADDITION, " + ", "додавання");
             printLegendItem(out, OperationType.SUBTRACTION, " - ", "віднімання");
             printLegendItem(out, OperationType.MULTIPLICATION, " * ", "множення");
@@ -260,7 +263,7 @@ public final class GanttChartPrinter {
             }
         }
 
-        out.println(style(IDLE, GRID) + " простій");
+        out.println(style.apply(IDLE, GRID) + " простій");
     }
 
     private void printLegendItem(PrintStream out, OperationType type, String symbol, String description) {
@@ -268,18 +271,7 @@ public final class GanttChartPrinter {
     }
 
     private String bar(String text, OperationType type) {
-        return style(text, OperationColor.forType(type).background().compose(BAR_TEXT));
-    }
-
-    private String style(String text, AnsiFormat format) {
-        return useColor ? ConsoleText.of(text).format(format).ansi() : text;
-    }
-
-    private static String center(String text, int width, String padding) {
-        int available = width - text.length();
-        int leading = available / 2;
-
-        return padding.repeat(leading) + text + padding.repeat(available - leading);
+        return style.apply(text, OperationColor.forSymbol(type.getSymbol()).background().compose(BAR_TEXT));
     }
 
     private record ChartLayout(int labelWidth, int cellWidth, int columnsPerSection) {
